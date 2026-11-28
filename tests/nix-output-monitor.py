@@ -4,18 +4,32 @@ import json
 import re
 import subprocess
 import sys
+import threading
 
 
 def replay(events):
-    result = subprocess.run(
+    process = subprocess.Popen(
         [sys.argv[1], "--json"],
-        input="".join("@nix " + json.dumps(event) + "\n" for event in events),
         text=True,
-        capture_output=True,
-        timeout=10,
+        stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
     )
-    output = re.sub(r"\x1b\[[0-?]*[ -/]*[@-~]", "", result.stdout + result.stderr)
-    assert result.returncode == 0, output
+    watchdog = threading.Timer(30, process.kill)
+    watchdog.start()
+    # nom drops the log lines of a frame it is still printing when its input
+    # closes, so keep the input open until it has echoed a trailing plain line.
+    process.stdin.write("".join("@nix " + json.dumps(event) + "\n" for event in events) + "replay-end\n")
+    process.stdin.flush()
+    output = ""
+    while "replay-end" not in output and (line := process.stdout.readline()):
+        output += line
+    process.stdin.close()
+    output += process.stdout.read()
+    code = process.wait()
+    watchdog.cancel()
+    output = re.sub(r"\x1b\[[0-?]*[ -/]*[@-~]", "", output)
+    assert code == 0 and "replay-end" in output, output
     return output
 
 

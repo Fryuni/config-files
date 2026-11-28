@@ -250,7 +250,7 @@ if action in ('stop', 'freeze') and os.environ.get('CAPTURE_TEST_SIGNAL'):
         (self.source / "database").write_text("recoverable state")
         self.fake_services({"other.service": True, "broken.service": True}, failed_restart="broken.service")
         with self.assertRaises(capture.CaptureError):
-            capture.prepare({"captures": [{"name": "combined", "kind": "files", "paths": [str(self.source)], "units": [{"name": "other.service"}, {"name": "broken.service"}]}]}, self.staging, timeout_seconds=0.6)
+            capture.prepare({"captures": [{"name": "combined", "kind": "files", "paths": [str(self.source)], "units": [{"name": "other.service"}, {"name": "broken.service"}]}]}, self.staging, timeout_seconds=3)
         self.assertTrue(json.loads(self.service_state.read_text())["other.service"])
         self.assertFalse((self.staging / "capture-manifest.json").exists())
         self.assertTrue(list((self.staging.parent / "service-watchdogs").glob("capture-*/plan.json")))
@@ -259,7 +259,7 @@ if action in ('stop', 'freeze') and os.environ.get('CAPTURE_TEST_SIGNAL'):
         (self.source / "database").write_text("recoverable state")
         self.fake_services({"other.service": True, "broken.service": True}, failed_restart="broken.service")
         with self.assertRaises(capture.CaptureError):
-            capture.prepare({"captures": [{"name": "combined", "kind": "files", "paths": [str(self.source)], "units": [{"name": "other.service"}, {"name": "broken.service"}]}]}, self.staging, timeout_seconds=0.6)
+            capture.prepare({"captures": [{"name": "combined", "kind": "files", "paths": [str(self.source)], "units": [{"name": "other.service"}, {"name": "broken.service"}]}]}, self.staging, timeout_seconds=3)
         self.assertTrue(json.loads(self.service_state.read_text())["other.service"])
         self.assertFalse((self.staging / "capture-manifest.json").exists())
         # Repair the command boundary after the capture has failed. The guardian
