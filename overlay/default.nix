@@ -17,13 +17,16 @@
 
   (final: pkgs: let
     inherit (pkgs.stdenv.hostPlatform) system;
+    # These flakes rely on vendored C libraries, which nixpkgs' cargoSetupHook now refuses by default.
+    withVendoredLibs = pkg: pkg.overrideAttrs (_: {dontCargoUseSystemLibs = true;});
   in {
     inherit (final.master) direnv;
 
     inherit (determinate.inputs.nix.packages.${system}) nix;
     llm-agents = attrs.llm-agents.packages.${system};
-    forgejo-cli = attrs.forgejo-cli.packages.${system}.default;
-    inherit (attrs.zeroclaw.packages.${system}) zeroclaw zeroclaw-web;
+    forgejo-cli = withVendoredLibs attrs.forgejo-cli.packages.${system}.default;
+    zeroclaw = withVendoredLibs attrs.zeroclaw.packages.${system}.zeroclaw;
+    inherit (attrs.zeroclaw.packages.${system}) zeroclaw-web;
 
     treehouse = attrs.treehouse.packages.${system}.default.overrideAttrs (_: {doCheck = false;});
   })
