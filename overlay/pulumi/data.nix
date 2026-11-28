@@ -1,35 +1,35 @@
 # DO NOT EDIT! This file is generated automatically by update.sh
 _: {
-  version = "3.274.1";
+  version = "3.278.0";
   pulumiPkgs = {
     x86_64-linux = [
       {
-        url = "https://get.pulumi.com/releases/sdk/pulumi-v3.274.1-linux-x64.tar.gz";
-        sha256 = "0wg4nz8180pjynppgm127c4i21bxxcygpbx0nxyn6lfzs04nvbij";
+        url = "https://get.pulumi.com/releases/sdk/pulumi-v3.278.0-linux-x64.tar.gz";
+        sha256 = "10zmm7np2q3kaqjqlbp4jhk6b06kq2kb545qy2hknyc2mv32a6xw";
       }
       {
-        url = "https://api.pulumi.com/releases/plugins/pulumi-resource-docker-v5.2.2-linux-amd64.tar.gz";
-        sha256 = "1pky8l3dlfgkrh6dz8m8n72b96554rz83lybr1l1z6hijs66zg92";
+        url = "https://api.pulumi.com/releases/plugins/pulumi-resource-docker-v5.3.0-linux-amd64.tar.gz";
+        sha256 = "03jcmj4pvydang7w5r09xargfg5wv54kxcglawpwzrvvblr8565n";
       }
       {
-        url = "https://api.pulumi.com/releases/plugins/pulumi-resource-gcp-v10.2.2-linux-amd64.tar.gz";
-        sha256 = "0qxz1b42xcn0jvx3s49j4cld95h0vf65qnyvb6lnfil114cbj82h";
+        url = "https://api.pulumi.com/releases/plugins/pulumi-resource-gcp-v10.5.0-linux-amd64.tar.gz";
+        sha256 = "1k0r024gad19n1ax3k11hk51d3kfv1wxfp1qvdkl7pj027gdr152";
       }
       {
         url = "https://api.pulumi.com/releases/plugins/pulumi-resource-github-v6.15.1-linux-amd64.tar.gz";
         sha256 = "0f4mi6kfpa1ryqvyspny8bc71jk35jg4vz0z8z87jzdqcv7vjcn9";
       }
       {
-        url = "https://api.pulumi.com/releases/plugins/pulumi-resource-gitlab-v10.4.1-linux-amd64.tar.gz";
-        sha256 = "0fkf0hiy0300py5gvz6mfnnfn60ay6z896ky2wh902gx6kvx9aqk";
+        url = "https://api.pulumi.com/releases/plugins/pulumi-resource-gitlab-v10.5.0-linux-amd64.tar.gz";
+        sha256 = "0v5s7fp24xgggsxs9h0ymx2m99798c7npmzgzxj5wbxx3j3j4jy7";
       }
       {
         url = "https://api.pulumi.com/releases/plugins/pulumi-resource-google-native-v0.32.0-linux-amd64.tar.gz";
         sha256 = "1zra1ck64gs4nwqf62ksfmpbx24lxw6vsgi47j4v8q051m89fgq3";
       }
       {
-        url = "https://api.pulumi.com/releases/plugins/pulumi-resource-kubernetes-v4.34.3-linux-amd64.tar.gz";
-        sha256 = "1amh1a90nbmssvkgm7rzkw4qfvnks1j8nf1fc5krj6lnsvfag2l6";
+        url = "https://api.pulumi.com/releases/plugins/pulumi-resource-kubernetes-v4.35.0-linux-amd64.tar.gz";
+        sha256 = "0maf8mgcv781g7a2dglvls1yhhdzsp82vay49gwb2rfwlil85q67";
       }
       {
         url = "https://api.pulumi.com/releases/plugins/pulumi-resource-postgresql-v3.18.3-linux-amd64.tar.gz";
