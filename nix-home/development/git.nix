@@ -9,7 +9,6 @@
     glab # GitLab CLI
     forgejo-cli # Forgejo CLI
     lazygit
-    rustCrates.octorus
   ];
 
   programs.git = {
