@@ -77,12 +77,6 @@ Loem hosts Novelmaker, a novel-writing app with AI drafting, at
 sign-in, so the Tailnet is its only access control. See
 [Novelmaker operation](docs/ai-tools.md#novelmaker).
 
-The Raspberry Pi runs a [ZeroClaw fork](https://github.com/Fryuni/zeroclaw) backed by
-Loem's CLIProxyAPI. The binary, dashboard, and NixOS module share the `zeroclaw` flake pin.
-Its web dashboard is at `https://claw.rpi3.lferraz.dev` on the Tailnet, and it answers
-`@luiz:lferraz.com` on Matrix as `@claw:lferraz.com`, using GPT 6.1 Sol with high reasoning
-and requesting fast mode. See [ZeroClaw operation](docs/ai-tools.md#zeroclaw).
-
 The Pi also runs a [gost](https://gost.run) proxy on port 8888 that speaks both HTTP and
 SOCKS5, bound only to its Tailnet addresses, so individual apps can send requests from the Pi
 without making it an exit node (for example `HTTPS_PROXY=http://rpi3:8888` or
@@ -97,7 +91,7 @@ stub); services the Pi publishes on its Tailnet address, such as those behind Ca
 | `note` | `x86_64-linux` | Workstation and notebook |
 | `loem` | `x86_64-linux` | Hosted services and remote development |
 | `gce-automation` | `x86_64-linux` | Google Compute automation image |
-| `rpi3` | `aarch64-linux` | Raspberry Pi 3 B SD image running the ZeroClaw agent and an HTTP/SOCKS5 proxy on the tailnet |
+| `rpi3` | `aarch64-linux` | Raspberry Pi 3 B SD image an HTTP/SOCKS5 proxy on the tailnet |
 | `lotus@note` | `x86_64-linux` | Standalone Home Manager environment |
 
 ## Working with the configuration
@@ -169,5 +163,5 @@ available as `#basic`.
 | Backup policy, operation, service coverage, and recovery | [Backups and recovery](docs/backups.md) |
 | Desktop sessions, shell display access, and tray icons | [Notebook desktop](docs/desktop.md) |
 | Forgejo, Actions runners, Executor, metrics, and private networking | [Hosted services and Tailnet access](docs/services.md) |
-| T3 Code, Hollama, Novelmaker, ZeroClaw, Claude Code, and Herdr configuration | [AI tools](docs/ai-tools.md) |
+| T3 Code, Hollama, Novelmaker, Claude Code, and Herdr configuration | [AI tools](docs/ai-tools.md) |
 | Cache authentication, upload queues, and telemetry | [Shared Nix cache](docs/nix-store-cache.md) |

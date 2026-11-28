@@ -1395,7 +1395,6 @@
         "treehouse": "treehouse_2",
         "vicinae": "vicinae",
         "vicinae-extensions": "vicinae-extensions",
-        "zeroclaw": "zeroclaw",
         "zig": "zig"
       }
     },
@@ -1738,33 +1737,6 @@
       "original": {
         "owner": "vicinaehq",
         "repo": "extensions",
-        "type": "github"
-      }
-    },
-    "zeroclaw": {
-      "inputs": {
-        "fenix": [
-          "fenix"
-        ],
-        "flake-utils": [
-          "flake-utils"
-        ],
-        "nixpkgs": [
-          "nixpkgs"
-        ]
-      },
-      "locked": {
-        "lastModified": 1794683129,
-        "narHash": "sha256-BkAcJwcRiKpHB8lAiSdDq7uzuMJZUZmcnzNOrtCJklY=",
-        "owner": "Fryuni",
-        "repo": "zeroclaw",
-        "rev": "8bd5bd199a64b58c36bcab0ab65e4e36fda621be",
-        "type": "github"
-      },
-      "original": {
-        "owner": "Fryuni",
-        "ref": "master",
-        "repo": "zeroclaw",
         "type": "github"
       }
     },

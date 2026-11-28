@@ -64,14 +64,6 @@
       url = "github:ryantm/agenix";
       # inputs.nixpkgs.follows = "nixpkgs";
     };
-    zeroclaw = {
-      url = "github:Fryuni/zeroclaw/master";
-      inputs = {
-        nixpkgs.follows = "nixpkgs";
-        flake-utils.follows = "flake-utils";
-        fenix.follows = "fenix";
-      };
-    };
     agenix-rekey = {
       url = "github:oddlama/agenix-rekey";
       inputs.nixpkgs.follows = "nixpkgs";

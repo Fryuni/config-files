@@ -25,8 +25,6 @@
     inherit (determinate.inputs.nix.packages.${system}) nix;
     llm-agents = attrs.llm-agents.packages.${system};
     forgejo-cli = withVendoredLibs attrs.forgejo-cli.packages.${system}.default;
-    zeroclaw = withVendoredLibs attrs.zeroclaw.packages.${system}.zeroclaw;
-    inherit (attrs.zeroclaw.packages.${system}) zeroclaw-web;
 
     treehouse = attrs.treehouse.packages.${system}.default.overrideAttrs (_: {doCheck = false;});
   })
