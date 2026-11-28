@@ -218,8 +218,8 @@
     version = "0.51.0";
   };
   cargo-sort = {
-    crateSha256 = "sha256-41Zht2qKulVaYmKOJRGCzmSVGCBa1nglUXpHrACAEgY=";
-    depsHash = "sha256-6Nxy2s0hXQqwCz82Xc1U10cYn6NdOqEX6JNXMrqIJOo=";
+    crateSha256 = "sha256-30YxzS0FG6J12xrUUYrZ3KhSx2w6+btFvgMpvc3hlwg=";
+    depsHash = "sha256-XnllAeHV2fDsGQgegaM93C6NwhamQ4qQGa8NRGARxGA=";
     description = "Check if tables and items in a .toml file are lexically sorted";
     homepage = null;
     id = "cargo-sort";
@@ -244,7 +244,7 @@
         url = "https://github.com/DevinR528";
       }
     ];
-    version = "2.1.4";
+    version = "2.1.5";
   };
   cargo-watch = {
     crateSha256 = "sha256-RKUf3sL3Q0iKl1vHPWNL1jG5OwKk+s28PK9RADEBqBc=";
@@ -276,8 +276,8 @@
     version = "8.5.3";
   };
   octorus = {
-    crateSha256 = "sha256-W4533HdaU30yiqTeHEwr3Vjcv8cFYz7AN6+P9hxA6VA=";
-    depsHash = "sha256-jkADjd/3oOxmN8PC6bGkvxK6o0MjGHWO1KTCzV11VqE=";
+    crateSha256 = "sha256-4GtUEqt3rt/+Er8/zSzAMWQQO4l0iSyP4fiiVNc/3ZQ=";
+    depsHash = "sha256-hwV9szmq0ZUKRjtzEQ/dOXiJee99lLF4QXibUCbGk4Q=";
     description = "A TUI tool for GitHub PR review, designed for Helix editor users";
     homepage = null;
     id = "octorus";
@@ -293,7 +293,7 @@
         url = "https://github.com/ushironoko";
       }
     ];
-    version = "0.7.3";
+    version = "0.7.4";
   };
   toml-merge = {
     crateSha256 = "sha256-ZRfTxA5xjA/V6VtecwdyyGkMC6o+kd2ipRCwJ19Zvfg=";
@@ -316,8 +316,8 @@
     version = "0.2.0";
   };
   zellij = {
-    crateSha256 = "sha256-WKwI493DjSig9f+nRJu0YHNVKb9dwr0lIvVAvWawa8k=";
-    depsHash = "sha256-WLLwLb+2DQqf5z5FX0vFdELccX8Fu75hq2h+yLK+Ks8=";
+    crateSha256 = "sha256-wxPbn5IP604ki69WrLdLdOkXBPJXdyY0xI0S6748ODI=";
+    depsHash = "sha256-H1f8cO/RS/orQdWWpAH9s91Zq3GFSfLzQXV4mUB/QGQ=";
     description = "A terminal workspace with batteries included";
     documentation = null;
     homepage = "https://zellij.dev";
@@ -370,6 +370,6 @@
         url = "https://github.com/har7an";
       }
     ];
-    version = "0.45.1";
+    version = "0.46.1";
   };
 }
