@@ -788,11 +788,11 @@
         "treefmt-nix": "treefmt-nix_2"
       },
       "locked": {
-        "lastModified": 1795749757,
-        "narHash": "sha256-NwE1b+1AroVaPVwgnAjrMSRbBhwhutt0xFlENcMCzrY=",
+        "lastModified": 1795918272,
+        "narHash": "sha256-FaL8tNUGqJLsi18Jpy5z9zyFVxt1UqT+6ldTI4j1G6w=",
         "ref": "main",
-        "rev": "6409b31939250aeba6597c46d8e2ea119c66f9ea",
-        "revCount": 25201,
+        "rev": "50c9338243780d5dd87e1fad31cb9230cdc51bca",
+        "revCount": 25202,
         "type": "git",
         "url": "https://git.fryuni.dev/Fryuni/llm-agents.nix"
       },
