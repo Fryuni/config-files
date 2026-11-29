@@ -76,7 +76,8 @@
     originHeader ? null,
     preflight ? true,
   }: ''
-    header {
+    @has_origin header_regexp Origin \S
+    header @has_origin {
       >Access-Control-Allow-Origin "{http.request.header.Origin}"
       >Access-Control-Allow-Credentials "true"
       >Access-Control-Allow-Methods "GET, HEAD, POST, PUT, PATCH, DELETE, OPTIONS"
@@ -87,7 +88,10 @@
     }
 
     ${lib.optionalString preflight ''
-      @preflight method OPTIONS
+      @preflight {
+        method OPTIONS
+        header_regexp Origin \S
+      }
       respond @preflight "" 204
     ''}
 

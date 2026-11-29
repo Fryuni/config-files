@@ -15,6 +15,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"sync"
 	"syscall"
 	"time"
@@ -143,7 +144,7 @@ func (s *service) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		// idle period after they finish, regardless of their duration.
 		s.lastUsed = time.Now()
 	}()
-	if r.Method == http.MethodOptions {
+	if r.Method == http.MethodOptions && strings.TrimSpace(r.Header.Get("Origin")) != "" {
 		w.WriteHeader(http.StatusNoContent)
 		return
 	}

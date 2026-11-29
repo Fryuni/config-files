@@ -280,12 +280,33 @@ func TestReadinessWaitAndTimeout(t *testing.T) {
 }
 
 func TestPreflightAndDisabledIdleTimeout(t *testing.T) {
+	var optionsForwarded atomic.Int32
 	s, front, starts, stops := fixture(t, func(w http.ResponseWriter, r *http.Request) {
-		t.Error("preflight forwarded to backend")
+		if r.Method == http.MethodOptions && r.Header.Get("Origin") != "" {
+			t.Error("preflight forwarded to backend")
+			return
+		}
+		if r.Method == http.MethodOptions {
+			optionsForwarded.Add(1)
+		}
+		w.WriteHeader(http.StatusOK)
 	})
 	s.cfg.IdleTimeout = 0
-	if status := request(t, front, "OPTIONS"); status != 204 || starts.Load() != 1 {
+	req, err := http.NewRequest("OPTIONS", front.URL+"/a%2Fb?q=1", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.Header.Set("Origin", "https://client.example.test")
+	resp, err := front.Client().Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp.Body.Close()
+	if resp.StatusCode != 204 || starts.Load() != 1 {
 		t.Fatal("preflight did not trigger startup")
+	}
+	if status := request(t, front, "OPTIONS"); status != 200 || optionsForwarded.Load() != 1 {
+		t.Fatalf("OPTIONS without Origin: status=%d forwarded=%d", status, optionsForwarded.Load())
 	}
 	s.stopIdle(time.Now().Add(24 * time.Hour))
 	if stops.Load() != 0 {

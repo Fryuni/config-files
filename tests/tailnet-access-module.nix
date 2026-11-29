@@ -215,7 +215,7 @@
   };
 in
   pkgs.runCommand "tailnet-access-module-check" {
-    nativeBuildInputs = [pkgs.jq pkgs.openssl pkgs.caddy];
+    nativeBuildInputs = [pkgs.jq pkgs.openssl pkgs.caddy pkgs.python3];
     inherit configJson certificateExecStart;
     onDemandExecutable = builtins.elemAt onDemandArguments 0;
     onDemandConfig = builtins.elemAt onDemandArguments 1;
@@ -274,6 +274,176 @@ in
     test -x "$onDemandExecutable"
     caddy adapt --config "$caddyConfig" --adapter caddyfile > caddy.json
     jq -e '[.. | objects | select(.handler? == "reverse_proxy") | .upstreams[]?.dial] | index("unix//run/lferraz-tailnet-on-demand/proxy.sock")' caddy.json
+    # Every CORS response header override and preflight shortcut must require a non-empty Origin header.
+    jq -e '[.. | objects | select((.handle? | type) == "array" and any(.handle[]; .handler? == "headers" and ((.response?.set? // {}) | keys | any(startswith("Access-Control-")))))] | length > 0 and all((.match? // []) | length > 0 and all(.header_regexp?.Origin?.pattern? == "\\S"))' caddy.json
+    jq -e '[.. | objects | select((.handle? | type) == "array" and any(.handle[]; .handler? == "static_response" and .status_code? == 204))] | length > 0 and all((.match? // []) | length > 0 and all(.method? == ["OPTIONS"] and .header_regexp?.Origin?.pattern? == "\\S"))' caddy.json
+
+    python3 - <<'PY'
+    import http.client
+    import http.server
+    import json
+    import socket
+    import socketserver
+    import subprocess
+    import threading
+    import time
+
+    class UpstreamHandler(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):
+            self.send_response(200)
+            self.send_header("X-Upstream", "yes")
+            self.send_header("X-Seen-Host", self.headers.get("Host", ""))
+            self.send_header("X-Seen-Origin", self.headers.get("Origin", ""))
+            self.send_header("Vary", "Accept-Encoding")
+            self.send_header("Access-Control-Allow-Origin", "https://upstream.example")
+            self.end_headers()
+            self.wfile.write(b"ok")
+
+        def do_OPTIONS(self):
+            self.send_response(200)
+            self.send_header("Allow", "GET, OPTIONS")
+            self.send_header("X-Upstream-Options", "yes")
+            self.end_headers()
+
+        def log_message(self, *args):
+            pass
+
+    httpd = socketserver.TCPServer(("127.0.0.1", 0), UpstreamHandler)
+    upstream_port = httpd.server_address[1]
+    threading.Thread(target=httpd.serve_forever, daemon=True).start()
+
+    sock = socket.socket()
+    sock.bind(("127.0.0.1", 0))
+    caddy_port = sock.getsockname()[1]
+    sock.close()
+
+    with open("caddy.json") as f:
+        adapted = json.load(f)
+
+    http_server = next(
+        srv
+        for srv in adapted["apps"]["http"]["servers"].values()
+        if any(addr.endswith(":80") for addr in srv.get("listen", []))
+    )
+
+    def rewrite_upstreams(node):
+        if isinstance(node, dict):
+            if node.get("dial") == "127.0.0.1:1880":
+                node["dial"] = f"127.0.0.1:{upstream_port}"
+            for value in node.values():
+                rewrite_upstreams(value)
+        elif isinstance(node, list):
+            for item in node:
+                rewrite_upstreams(item)
+
+    rewrite_upstreams(http_server)
+    http_server["listen"] = [f"127.0.0.1:{caddy_port}"]
+    http_server.pop("logs", None)
+    http_server["automatic_https"] = {"disable": True}
+
+    runtime_config = {
+        "admin": {"disabled": True},
+        "apps": {"http": {"servers": {"test": http_server}}},
+    }
+    with open("caddy-runtime.json", "w") as f:
+        json.dump(runtime_config, f)
+
+    proc = subprocess.Popen(
+        ["caddy", "run", "--config", "caddy-runtime.json"],
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+    )
+
+    try:
+        deadline = time.monotonic() + 10.0
+        while True:
+            try:
+                with socket.create_connection(("127.0.0.1", caddy_port), timeout=0.2):
+                    break
+            except OSError:
+                if proc.poll() is not None:
+                    raise RuntimeError(proc.stderr.read().decode())
+                if time.monotonic() > deadline:
+                    raise TimeoutError("caddy did not start listening in time")
+                time.sleep(0.05)
+
+        def send(host, method, extra_headers=None):
+            conn = http.client.HTTPConnection("127.0.0.1", caddy_port, timeout=5)
+            headers = {"Host": host}
+            if extra_headers:
+                headers.update(extra_headers)
+            conn.request(method, "/", headers=headers)
+            resp = conn.getresponse()
+            resp.read()
+            hdrs = {k.lower(): v for k, v in resp.getheaders()}
+            conn.close()
+            return resp.status, hdrs
+
+        cors_only_headers = [
+            "access-control-allow-credentials",
+            "access-control-allow-methods",
+            "access-control-allow-headers",
+            "access-control-expose-headers",
+            "access-control-max-age",
+        ]
+
+        for host in [
+            "node-red.note.example.test",
+            f"{upstream_port}.note.example.test",
+            f"{upstream_port}-local.note.example.test",
+        ]:
+            # Missing, empty, or whitespace-only Origin must not trigger any CORS override.
+            for missing_headers in [{}, {"Origin": ""}, {"Origin": "   "}]:
+                status, hdrs = send(host, "GET", missing_headers)
+                assert status == 200, (host, missing_headers, status, hdrs)
+                assert hdrs.get("x-upstream") == "yes", (host, hdrs)
+                assert hdrs.get("access-control-allow-origin") == "https://upstream.example", (host, missing_headers, hdrs)
+                assert hdrs.get("vary") == "Accept-Encoding", (host, missing_headers, hdrs)
+                for h in cors_only_headers:
+                    assert h not in hdrs, (host, missing_headers, h, hdrs)
+
+            # Present Origin must apply the full CORS response header override.
+            status, hdrs = send(host, "GET", {"Origin": "https://client.example.test"})
+            assert status == 200, (host, status, hdrs)
+            assert hdrs.get("x-upstream") == "yes", (host, hdrs)
+            assert hdrs.get("access-control-allow-origin") == "https://client.example.test", (host, hdrs)
+            assert hdrs.get("access-control-allow-credentials") == "true", (host, hdrs)
+            assert hdrs.get("access-control-max-age") == "3600", (host, hdrs)
+            assert hdrs.get("vary") == "Origin", (host, hdrs)
+            for h in cors_only_headers:
+                assert h in hdrs, (host, h, hdrs)
+
+            # OPTIONS without Origin must pass through to upstream without CORS override.
+            status, hdrs = send(host, "OPTIONS")
+            assert status == 200, (host, status, hdrs)
+            assert hdrs.get("x-upstream-options") == "yes", (host, hdrs)
+            assert hdrs.get("allow") == "GET, OPTIONS", (host, hdrs)
+            assert "access-control-allow-origin" not in hdrs, (host, hdrs)
+            for h in cors_only_headers:
+                assert h not in hdrs, (host, h, hdrs)
+
+            # OPTIONS with Origin must be handled as CORS preflight with 204 + CORS headers.
+            status, hdrs = send(host, "OPTIONS", {"Origin": "https://client.example.test"})
+            assert status == 204, (host, status, hdrs)
+            assert "x-upstream-options" not in hdrs, (host, hdrs)
+            assert hdrs.get("access-control-allow-origin") == "https://client.example.test", (host, hdrs)
+            assert hdrs.get("access-control-allow-credentials") == "true", (host, hdrs)
+            assert hdrs.get("vary") == "Origin", (host, hdrs)
+
+        # -local routes still rewrite the upstream Origin header without triggering response CORS overrides when client Origin is absent.
+        local_host = f"{upstream_port}-local.note.example.test"
+        status, hdrs = send(local_host, "GET")
+        assert status == 200 and hdrs.get("x-seen-origin") == f"http://localhost:{upstream_port}", hdrs
+        assert hdrs.get("access-control-allow-origin") == "https://upstream.example", hdrs
+
+        status, hdrs = send(local_host, "GET", {"Origin": "https://client.example.test"})
+        assert status == 200 and hdrs.get("x-seen-origin") == f"http://localhost:{upstream_port}", hdrs
+        assert hdrs.get("access-control-allow-origin") == "https://client.example.test", hdrs
+    finally:
+        proc.terminate()
+        proc.wait()
+        httpd.shutdown()
+    PY
 
     jq -e '.certificateAfter | index("run-agenix.d.mount") | not' config.json
     jq -e '.certificateRequires | index("run-agenix.d.mount") | not' config.json
