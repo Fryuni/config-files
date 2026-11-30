@@ -13,6 +13,7 @@
     ./disko.nix
     ./docker-registry.nix
     ./executor.nix
+    ./fava.nix
     ./forgejo.nix
     ./github-actions.nix
     ./hollama.nix

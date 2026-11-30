@@ -59,6 +59,16 @@ matches the proxied URL so browser logins are not rejected as invalid-origin, an
 `EXECUTOR_ALLOW_LOCAL_NETWORK` stays disabled to keep sandboxed code away from the
 Tailnet and this host's loopback services.
 
+## Fava
+
+`servers/loem/fava.nix` serves `/home/lotus/IsoWorkspaces/finances/index.beancount` with
+Fava on `127.0.0.1:5000` as an on-demand `fava.service` running as `lotus`. The repository
+is kept synchronized with `https://git.fryuni.dev/Fryuni/finances.git` through the
+`git-sync-finances` Home Manager user service (shared with `note` via
+`nix-home/modules/finances.nix`). The private Tailnet Caddy proxy exposes it at
+`https://fava.loem.lferraz.dev`, starting `fava.service` on the first request and stopping
+it after 15 minutes of inactivity.
+
 ## Metrics
 
 `servers/loem/metrics/` runs VictoriaMetrics on loopback with one month of retention,

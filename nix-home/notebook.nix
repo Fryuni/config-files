@@ -12,6 +12,9 @@
 
   home.packages = with pkgs; [
     anki
+    beancount
+    beanprice
+    beanquery
     master.bitwarden-cli
     master.bitwarden-menu
     master.qbittorrent
@@ -68,6 +71,7 @@
   services.gpg-agent.enable = true;
   services.gpg-agent.pinentry.package = pkgs.pinentry-rofi;
 
+  finances.sync.enable = true;
   hermes.enabled = true;
 
   age.secrets.node-red-key.file = ../secrets/node-red-key;
