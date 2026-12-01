@@ -16,8 +16,8 @@ in {
 
   systemd.services.novelmaker = {
     description = "Novelmaker writing app";
-    # wantedBy = ["multi-user.target"];
-    wantedBy = lib.mkForce [];
+    # Started on demand by lferraz-tailnet-on-demand; do not activate at boot.
+    wantedBy = [];
 
     environment = {
       HOST = "127.0.0.1";
@@ -27,8 +27,7 @@ in {
 
     serviceConfig = {
       ExecStart = lib.getExe pkgs.novelmaker;
-      # "Quit Novelmaker" in the interface exits cleanly; bring it back.
-      Restart = "always";
+      Restart = "no";
       StateDirectory = "novelmaker";
       StateDirectoryMode = "0700";
       User = "novelmaker";
@@ -57,5 +56,6 @@ in {
   services.lferrazTailnetAccess.proxy.aliases.${alias} = {
     inherit port;
     service = "novelmaker.service";
+    idleTimeout = 15 * 60;
   };
 }

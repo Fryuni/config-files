@@ -72,7 +72,7 @@ Tailnet proxy, connected directly to its local CLIProxyAPI for model testing.
 It needs no sign-in or server database: chats and settings stay in each browser's
 local storage. See [Hollama operation and validation](docs/ai-tools.md#hollama).
 
-Loem hosts Novelmaker, a novel-writing app with AI drafting, at
+Loem hosts Novelmaker, a novel-writing app with AI drafting, on demand at
 `https://novelmaker.loem.lferraz.dev` through the private Tailnet proxy. It has no
 sign-in, so the Tailnet is its only access control. See
 [Novelmaker operation](docs/ai-tools.md#novelmaker).

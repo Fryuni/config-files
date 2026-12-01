@@ -100,22 +100,19 @@ Model discovery alone does not prove inference works.
 ## Novelmaker
 
 `servers/loem/novelmaker.nix` runs [Novelmaker](https://github.com/maniesoft/Novelmaker-public),
-a novel-writing app with AI drafting inside the manuscript, as the `novelmaker`
-system service on `loem`. It listens on `127.0.0.32:3210` (Grafana owns upstream's
+a novel-writing app with AI drafting inside the manuscript, as an on-demand `novelmaker`
+system service on `loem`. It listens on `127.0.0.1:3210` (Grafana owns upstream's
 default port 3000) and the private Tailnet Caddy proxy publishes it at
-`https://novelmaker.loem.lferraz.dev`.
+`https://novelmaker.loem.lferraz.dev`, starting `novelmaker.service` on the first
+request and stopping it after 15 minutes of inactivity.
 
 Novelmaker is built for one person on localhost: it has no sign-in, and its
 database stores AI provider API keys in plain text. Anyone who can reach the
 Tailnet hostname can read and change the manuscripts and those keys, so access
-control is the Tailnet's. Its proxy route omits the cross-origin headers that
-port aliases add and rejects requests sent from any other origin, so other
-websites cannot read or change it through a Tailnet browser. The dedicated
-loopback address keeps it out of reach of the proxy's generic
-`<port>.loem.lferraz.dev` routes, which forward only `localhost` ports and would
-skip that check. The service runs as its own user with a read-only
+control is the Tailnet's. The service runs as its own user with a read-only
 system and no access to home directories, because the interface can point the
-database and backup folders at any path. "Data → Quit Novelmaker" only restarts it.
+database and backup folders at any path. "Data → Quit Novelmaker" stops the
+service until the next request starts it again.
 
 The package (`overlay/packages/novelmaker.nix`) follows upstream's `main` branch,
 which has no releases, and runs upstream's tests during the build. It uses
