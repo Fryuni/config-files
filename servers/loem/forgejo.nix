@@ -10,7 +10,7 @@
   runnerHostPackages = with pkgs; [bash coreutils curl gawk gitMinimal gnused nix nodejs wget];
   runnerSettings = name: {
     container.docker_host = "automount";
-    runner.capacity = 5;
+    runner.capacity = 1;
     # DynamicUser makes /var/lib/forgejo-runner/<name> a symlink into /var/lib/private.
     # Host jobs default to $HOME/.cache/act under that symlink, and actions/checkout v6+
     # scopes its credentials by the workspace path, which git resolves to the real path.
