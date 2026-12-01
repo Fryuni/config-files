@@ -101,8 +101,8 @@
     version = "0.1.35";
   };
   cargo-expand = {
-    crateSha256 = "sha256-NSuiUschXX8soj3OkBLPfHzMpJi7HXszTyvaEoBvsCU=";
-    depsHash = "sha256-imwZahW0a5KItRPV+Hq6Os5c1JtIcdLg83PnY3cGUCM=";
+    crateSha256 = "sha256-Mq0zE0QAlHtlsf1voZiQRHlL9OaGz03/r7CyEw70bms=";
+    depsHash = "sha256-8HCJYfLlNx6piU0oMew3esvOvwHU2T/pXDGAPBmBlsQ=";
     description = "Wrapper around rustc -Zunpretty=expanded. Shows the result of macro expansion and #[derive] expansion.";
     homepage = null;
     id = "cargo-expand";
@@ -118,7 +118,7 @@
         url = "https://github.com/dtolnay";
       }
     ];
-    version = "1.0.127";
+    version = "1.0.129";
   };
   cargo-lock = {
     crateSha256 = "sha256-FyFCNXOn30K5zbQUpKNZKGIKrwurwl/Zvi+7ELg6DwE=";
@@ -169,10 +169,10 @@
     version = "11.1.0";
   };
   cargo-public-api = {
-    crateSha256 = "sha256-Z0r3lcuteU3DcXarBInYzkMaJSwfStdGi6ng2uRMXn8=";
-    depsHash = "sha256-k846yNUwytLTDjrEwQU5eMj2jIuAI6B1RtttZluijDY=";
+    crateSha256 = "sha256-iB5frHE/e+5d49C4CP/M+aL0PIWfqB9bgrjw/uTwfOw=";
+    depsHash = "sha256-2fB7iQsoQCRb7e35GX79KLSSxEubBAT2lpz9ZeCNmOw=";
     description = "List and diff the public API of Rust library crates between releases and commits. Detect breaking API changes and semver violations via CI or a CLI.";
-    homepage = "https://github.com/cargo-public-api/cargo-public-api";
+    homepage = null;
     id = "cargo-public-api";
     keywords = ["cargo-subcommand" "diff" "rustdoc-json" "semver"];
     owners = [
@@ -195,7 +195,7 @@
         url = "https://github.com/Enselic";
       }
     ];
-    version = "0.52.0";
+    version = "0.53.0";
   };
   cargo-semver-checks = {
     crateSha256 = "sha256-Fpf4bwsyPRFAm8KxKMy+C9vo8xI2Xfuvm2mIPSeadV4=";
