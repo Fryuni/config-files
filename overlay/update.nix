@@ -20,8 +20,9 @@
 
   # Registry packages are exported through packages.<system>, so nix-update
   # can resolve short names and use them directly in commit subjects.
+  # shortcut: nixpkgs' nix-update 1.16.0 hands getFlake a store path it never copies (fixed in 1.17.0, on the locked nixpkgs-master); go back to nixpkgs#nix-update once it ships >= 1.17.0.
   nixUpdate = name: args:
-    "nix run nixpkgs#nix-update -- --commit --flake --system x86_64-linux "
+    "nix run --inputs-from . nixpkgs-master#nix-update -- --commit --flake --system x86_64-linux "
     + escapeShellArg name
     + (
       if args == []

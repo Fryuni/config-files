@@ -1,16 +1,10 @@
 {
-  config,
   lib,
   pkgs,
   ...
 }: let
   alias = "novelmaker";
-  host = "${alias}.${config.networking.hostName}.${config.services.lferrazTailnetAccess.publicDomain}";
   stateDir = "/var/lib/novelmaker";
-  # The proxy's generic <port>.<host> routes forward any localhost port with
-  # permissive cross-origin headers, which would bypass the alias's origin
-  # check. They cannot target another loopback address, so listen on one.
-  address = "127.0.0.32";
   # Upstream's default, 3000, belongs to Grafana.
   port = 3210;
 in {
@@ -22,10 +16,11 @@ in {
 
   systemd.services.novelmaker = {
     description = "Novelmaker writing app";
-    wantedBy = ["multi-user.target"];
+    # wantedBy = ["multi-user.target"];
+    wantedBy = lib.mkForce [];
 
     environment = {
-      HOST = address;
+      HOST = "127.0.0.1";
       PORT = toString port;
       NOVELMAKER_DATA = stateDir;
     };
@@ -59,16 +54,8 @@ in {
     }
   ];
 
-  # The app has no sign-in, so the proxy must stop other websites from using a
-  # Tailnet browser to reach it: no cross-origin headers (port aliases add
-  # them), and no requests sent from a foreign origin.
-  services.lferrazTailnetAccess.proxy.aliases.${alias} = ''
-    @foreign {
-      header Origin *
-      not header_regexp Origin ^https?://${lib.escapeRegex host}$
-    }
-    respond @foreign 403
-
-    reverse_proxy ${address}:${toString port}
-  '';
+  services.lferrazTailnetAccess.proxy.aliases.${alias} = {
+    inherit port;
+    service = "novelmaker.service";
+  };
 }

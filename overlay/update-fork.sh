@@ -1,5 +1,5 @@
 #!/usr/bin/env nix-shell
-#!nix-shell -i bash -p curl jq nix-update git
+#!nix-shell -i bash -p curl jq git
 # shellcheck shell=bash
 # Pin a package to the latest commit on a branch of its Forgejo-hosted fork.
 #
@@ -96,7 +96,8 @@ replace_once "$current_rev" "$rev"
 
 # Version and revision are resolved above; nix-update refreshes the source
 # and dependency hashes for that exact branch commit.
-nix-update \
+# shortcut: same nix-update >= 1.17.0 pin as overlay/update.nix; drop it together with that one.
+nix run --inputs-from . nixpkgs-master#nix-update -- \
   --version=skip \
   --flake \
   --system x86_64-linux \

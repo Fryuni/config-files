@@ -10,13 +10,13 @@ buildNpmPackage {
   nodejs = nodejs_22;
 
   pname = "novelmaker";
-  version = "0-unstable-2026-11-27";
+  version = "0-unstable-2026-11-28";
 
   src = fetchFromGitHub {
     owner = "Fryuni";
     repo = "novelmaker";
-    rev = "ac8527854656b5147644f47316344657151f0d93";
-    hash = "sha256-wHiFFvE6l8WTsAwH7CEyTsO2lNaoK/5R0P0vOKraS6g=";
+    rev = "4c11e1027e8bd65c76c2901f3bb261c0b943b8fc";
+    hash = "sha256-Yf4SGeAWamuMXEM2tYuXAxNC5mYEFzv3EWK1ol2mlew=";
   };
 
   npmDepsHash = "sha256-t8i1sPOHVvR/t4H5Ty/yfTBDKAN6r0d8W7mV4orHhiE=";
