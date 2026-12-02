@@ -1,19 +1,19 @@
 # DO NOT EDIT! This file is generated automatically by update.sh
 _: {
-  version = "3.278.0";
+  version = "3.279.0";
   pulumiPkgs = {
     x86_64-linux = [
       {
-        url = "https://get.pulumi.com/releases/sdk/pulumi-v3.278.0-linux-x64.tar.gz";
-        sha256 = "10zmm7np2q3kaqjqlbp4jhk6b06kq2kb545qy2hknyc2mv32a6xw";
+        url = "https://get.pulumi.com/releases/sdk/pulumi-v3.279.0-linux-x64.tar.gz";
+        sha256 = "1c2lbmrwxcf68lp1xsgacxdl1lnacfavhjbfdgz7p6i4xidfivsa";
       }
       {
         url = "https://api.pulumi.com/releases/plugins/pulumi-resource-docker-v5.3.0-linux-amd64.tar.gz";
         sha256 = "03jcmj4pvydang7w5r09xargfg5wv54kxcglawpwzrvvblr8565n";
       }
       {
-        url = "https://api.pulumi.com/releases/plugins/pulumi-resource-gcp-v10.5.0-linux-amd64.tar.gz";
-        sha256 = "1k0r024gad19n1ax3k11hk51d3kfv1wxfp1qvdkl7pj027gdr152";
+        url = "https://api.pulumi.com/releases/plugins/pulumi-resource-gcp-v10.6.0-linux-amd64.tar.gz";
+        sha256 = "13nn5sh6vid3r64hkwgwgxhanmamlsl5zdi07g3w2rgx7szhmp73";
       }
       {
         url = "https://api.pulumi.com/releases/plugins/pulumi-resource-github-v6.15.1-linux-amd64.tar.gz";
