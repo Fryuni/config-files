@@ -69,6 +69,4 @@
     peerHost = "note";
     maintenance.enable = true;
   };
-
-  home-manager.users.lotus.hermes.enabled = true;
 }

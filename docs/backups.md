@@ -135,7 +135,7 @@ them, and their ordinary backup copies then expire normally.
 The named home cache paths and `/home/lotus/ZShutils/.direnv` were observed on
 `loem`; the `.direnv` exclusion intentionally extends beyond that example.
 Arbitrary `logs`, `target`, `.venv`, or `node_modules` directory names throughout
-home are not automatically excluded. Application state under `.t3`, `.hermes`,
+home are not automatically excluded. Application state under `.t3`,
 `.omp`, `.no-mistakes`, and `.local` remains included except for the explicit
 exclusions above.
 
@@ -174,10 +174,10 @@ Additional `loem` coverage comprises every PostgreSQL database and cluster
 globals; Forgejo; Soft Serve; Tuwunel including media; Executor; CLIProxyAPI and
 the AI exchange corpus; CPA Manager Plus; Novelmaker; the Docker registry; Grafana;
 VictoriaMetrics; and the configured Forgejo runner state. Home service coverage
-includes T3 Code, Hermes, Syncthing, and the discovered no-mistakes daemon.
+includes T3 Code, Syncthing, and the discovered no-mistakes daemon.
 Preserve generated application keys alongside their databases.
 
-On `note`, reconcile the declared Node-RED, T3 Code, Hermes, and Syncthing state
+On `note`, reconcile the declared Node-RED, T3 Code, and Syncthing state
 with runtime paths. Inventory persistent mounts, Docker volumes, and mutable
 machine configuration such as NetworkManager connection credentials before
 signing off coverage. Database files copied live by the general home job are not
@@ -722,8 +722,8 @@ manifest. For other SQLite captures requiring coordinated state, associated
 keys, configurations and attachments are read directly during the same paused
 interval. Managed writers such as CPA Manager Plus and Grafana remain
 paused until upload finishes; revision-named no-mistakes user daemons are
-discovered dynamically. Hermes and no-mistakes also pause independently
-launched processes holding writable files in their selected state directories.
+discovered dynamically. no-mistakes also pauses independently
+launched processes holding writable files in its selected state directory.
 
 The writer pause uses Linux process descriptors to preserve process identity.
 An independent transient systemd watchdog is armed before suspension and resumes
@@ -733,8 +733,8 @@ that cannot be safely paused, or a newly appearing writer, fails the capture.
 An already stopped process remains stopped. Run manual captures from a terminal
 outside the backed-up application so its backend is not an ancestor of the
 backup command. This process discovery covers open writable files; a process
-that opens and closes files between writes can evade discovery. Hermes records
-that limitation in its manifest; verify its associated files in rehearsal and
+that opens and closes files between writes can evade discovery. Record
+that limitation in the capture's `writerCoverageNote`; verify its associated files in rehearsal and
 close intermittent writers when a transaction across the whole folder is needed.
 
 PostgreSQL captures every connectable database, roles and tablespaces, with

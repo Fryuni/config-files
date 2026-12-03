@@ -61,7 +61,6 @@
 
       uv # Needed for omp
       sqlite # Needed for many agents and tools
-      tirith # Used by Hermes
     ];
 
     # home.file.".agents".source =

@@ -228,7 +228,7 @@ version still needs checking.
 | VictoriaMetrics | Native snapshot API; no stop | Already online. Retain the native snapshot through transfer and preserve its link targets. [Official snapshot guidance](https://docs.victoriametrics.com/victoriametrics/single-server-victoriametrics/#how-to-work-with-snapshots), [registration](../../servers/loem/metrics/default.nix). |
 | CPA Manager Plus | SQLite export plus direct associated files; stop | Candidate for online DB export plus stable capture of keys/config; exact cross-file writes were not audited here. [Registration](../../servers/loem/cpa-manager-plus.nix). |
 | Grafana | SQLite export plus direct data/key files; stop | Native SQLite export can run online, but preserve encryption key and plugin/config consistency. Grafana's documented plain-file SQLite procedure recommends stopping. [Official backup guide](https://grafana.com/docs/grafana/latest/administration/back-up-grafana/), [registration](../../servers/loem/metrics/default.nix). |
-| Hermes and no-mistakes | SQLite exports, associated files, detected-writer pauses | Same distinction as T3: online per-DB export is possible; associated file mutation and independent processes require audit before removing pauses. [Hermes](../../nix-home/modules/hermes.nix), [no-mistakes](../../nix-home/terminal/ai.nix). |
+| no-mistakes | SQLite exports, associated files, detected-writer pauses | Same distinction as T3: online per-DB export is possible; associated file mutation and independent processes require audit before removing pauses. [no-mistakes](../../nix-home/terminal/ai.nix). |
 | Tuwunel | Offline direct RocksDB/media directory | Keep stop for raw copy. Upstream documents online RocksDB backup/checkpoints, but they exclude media; investigate that path with a media-retention strategy and pinned-version verification. [Official backups](https://matrix-construct.github.io/tuwunel/backups.html), [registration](../../servers/loem/matrix.nix). |
 | Soft Serve | Offline direct state directory | Keep stop until database/repository relationships and a stable capture mechanism are verified. [Registration](../../servers/loem/soft-serve.nix). |
 | Executor | Offline container state directory | Keep stop until database format, associated keys, and supported online capture are verified. [Registration](../../servers/loem/executor.nix). |
@@ -261,7 +261,7 @@ protocol: it can freeze an unfinished ordinary file write. Current detected
 writer coverage is best understood as a mutation-control mechanism, not proof
 that every external file is at a clean application boundary.
 [Current writer suspension and direct selection](../../common/backups/capture.py),
-[documented writer-coverage limitation](../../nix-home/modules/hermes.nix).
+[writer-coverage note option](../../common/backups/options.nix).
 
 No live databases, credentials, corpus payloads, production backup runs, or
 restore rehearsals were accessed for this research. Package pins describe this

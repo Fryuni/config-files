@@ -72,7 +72,6 @@
   services.gpg-agent.pinentry.package = pkgs.pinentry-rofi;
 
   finances.sync.enable = true;
-  hermes.enabled = true;
 
   age.secrets.node-red-key.file = ../secrets/node-red-key;
 
