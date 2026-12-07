@@ -198,8 +198,8 @@
     version = "0.53.0";
   };
   cargo-semver-checks = {
-    crateSha256 = "sha256-Fpf4bwsyPRFAm8KxKMy+C9vo8xI2Xfuvm2mIPSeadV4=";
-    depsHash = "sha256-ZCq8dh/pYFRx1cYgyYtWFDG4C2k2QnPaQmMLR1Wdj50=";
+    crateSha256 = "sha256-oAA9Cgo2OuPu4v4mGYwGpBr0TZm1499jAWoFE78tDXA=";
+    depsHash = "sha256-h8HMTs2OUFQWsA912MXIP1+kaY2Wu2TConcl2S7jOiA=";
     description = "Scan your Rust crate for semver violations.";
     homepage = null;
     id = "cargo-semver-checks";
@@ -215,7 +215,7 @@
         url = "https://github.com/obi1kenobi";
       }
     ];
-    version = "0.51.0";
+    version = "0.52.0";
   };
   cargo-sort = {
     crateSha256 = "sha256-30YxzS0FG6J12xrUUYrZ3KhSx2w6+btFvgMpvc3hlwg=";
