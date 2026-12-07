@@ -1,6 +1,7 @@
 {pkgs, ...}: {
-  home.packages = [
-    # pkgs.prismlauncher
+  home.packages = with pkgs; [
+    horizon-launcher
+    # prismlauncher
   ];
 
   programs.obs-studio = {

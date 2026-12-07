@@ -54,6 +54,15 @@
     };
   };
 
+  # Releases are served from GitHub or Horizon's mirror while GitHub hides the org.
+  horizon-launcher = {
+    package = ./packages/horizon-launcher.nix;
+    update = {
+      kind = "command";
+      command = "overlay/packages/update-horizon-launcher.py";
+    };
+  };
+
   # Upstream publishes no tags or releases; follow the default branch.
   novelmaker = {
     package = ./packages/novelmaker.nix;
