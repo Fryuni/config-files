@@ -3,14 +3,14 @@
   fetchurl,
 }: let
   pname = "cpa-manager-plus";
-  version = "1.14.10";
+  version = "1.14.11";
 in
   stdenvNoCC.mkDerivation {
     inherit pname version;
 
     src = fetchurl {
       url = "https://github.com/seakee/CPA-Manager-Plus/releases/download/v${version}/${pname}_v${version}_linux_amd64.tar.gz";
-      hash = "sha256-ETplGvePTdjFJ54DNIcpQR2WQEPXS70zgUfa+ivLjYY=";
+      hash = "sha256-MBsp7o8qMLfs0wBpwzCSAZ0vU2IhX3NYHIYQjmllffk=";
     };
 
     sourceRoot = "${pname}_v${version}_linux_amd64";
