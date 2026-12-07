@@ -10,19 +10,19 @@
   versionCheckHook,
 }: let
   # Update binaries and the npm toolchain together with update-vite-plus.py.
-  version = "1.8.0";
+  version = "1.9.0";
   releases = {
     x86_64-linux = {
       target = "x86_64-unknown-linux-gnu";
-      hash = "sha256-CcYQth8i86Ars42ulI1N3NraDAGf+WNBtyiUvldsawM=";
+      hash = "sha256-beb+hUvTt2nQMm57LiSud2qovAn2BHmxYoqIMrHc75s=";
     };
     aarch64-linux = {
       target = "aarch64-unknown-linux-gnu";
-      hash = "sha256-Icwe6SJXG1ncm43tstCg962qh4M1SEnVH5NwQ8fJyUg=";
+      hash = "sha256-OjEMG+9w1U2ns/KrKBs2R+4cD/sLRVwSHGvy6Ay/f24=";
     };
     aarch64-darwin = {
       target = "aarch64-apple-darwin";
-      hash = "sha256-zH3/yTjW+5FEXipMN4JdyTP/Ox16SAqfF7+LT3c1dCE=";
+      hash = "sha256-OJL1CVVIohomuvJcWCjgE5BagbPGnEjolhQ0pxftiXg=";
     };
   };
   release = releases.${stdenv.hostPlatform.system} or (throw "Unsupported Vite+ system: ${stdenv.hostPlatform.system}");
@@ -45,7 +45,7 @@ in
       name = "vite-plus-${version}-npm-deps";
       src = ./vite-plus;
       fetcherVersion = 1;
-      hash = "sha256-CaXzcunjPfHHXEHgJ4HHQlxVu5BA/Onnak7txyODADI=";
+      hash = "sha256-hKzheWOdOBMSGVtUr4onD0gQ7HBHuvYwYRDrYYfwmHQ=";
     };
 
     nativeBuildInputs =
