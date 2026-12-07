@@ -125,10 +125,4 @@
       command = "overlay/rustPackages/update.mjs";
     };
   };
-
-  # --- Intentionally not automatically updateable ---
-  #
-  # 1.5.7 is the last MPL-licensed Terraform release; the pin is terminal, so
-  # it has no update strategy. Exposure lives in overlay/utils.nix.
-  terraformOSS = {};
 }

@@ -60,8 +60,8 @@ hand-maintained package list anywhere else:
   `packages.x86_64-linux` using short package names (full argument flexibility), a
   specialized family updater (`overlay/pulumi/update.sh`,
   `overlay/rustPackages/update.mjs`), or no automatic updater for intentionally pinned
-  packages (for example the terminal `terraformOSS` pin). Short names also become the
-  update commit subjects, without rewriting commits.
+  packages. Short names also become the update commit subjects, without rewriting
+  commits.
 - Adding an ordinary package means dropping `<name>.nix` into `overlay/packages/` and
   adding one registry entry; exposure and update dispatch follow automatically.
 - `just update-package forgejo` and `just update-package restic` pin each fork on
