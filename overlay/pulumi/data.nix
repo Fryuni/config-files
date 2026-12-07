@@ -28,8 +28,8 @@ _: {
         sha256 = "1zra1ck64gs4nwqf62ksfmpbx24lxw6vsgi47j4v8q051m89fgq3";
       }
       {
-        url = "https://api.pulumi.com/releases/plugins/pulumi-resource-kubernetes-v4.35.0-linux-amd64.tar.gz";
-        sha256 = "0maf8mgcv781g7a2dglvls1yhhdzsp82vay49gwb2rfwlil85q67";
+        url = "https://api.pulumi.com/releases/plugins/pulumi-resource-kubernetes-v4.35.1-linux-amd64.tar.gz";
+        sha256 = "15zys1gh5zvz3gmnqsx665c9xpggbacizld31m3br0ld9z1jzv4y";
       }
       {
         url = "https://api.pulumi.com/releases/plugins/pulumi-resource-postgresql-v3.18.3-linux-amd64.tar.gz";
