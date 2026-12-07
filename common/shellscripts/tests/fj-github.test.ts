@@ -23,7 +23,7 @@ if (command === "fj") {
   if (args.includes("whoami")) finish("signed in", state.fjAuthFails ? 1 : 0);
   if (args.includes("version")) finish("fj v0.6.0");
   if (args.includes("fork")) { state.forgejoFork = state.newForgejoFork; finish("Forked"); }
-  if (args.includes("migrate")) finish("Migrated");
+  if (args.includes("migrate")) { state.mirror = state.newMirror; finish("Migrated"); }
 }
 if (command === "fj-from-github") { state.mirror = state.newMirror; finish(); }
 if (command === "fj-to-github") finish();
@@ -53,6 +53,20 @@ if (command === "gh") {
   if (state.ghRepoError) finish("GitHub API failed (HTTP " + state.ghRepoError + ")", 1);
   if (!state.githubRepo) finish("Not Found (HTTP 404)", 1);
   finish(state.githubRepo);
+}
+if (command === "glab") {
+  if (args[0] === "config") finish("fake-gitlab-token");
+  const endpoint = args.find(arg => /^(user$|projects\/)/.test(arg))?.split("?")[0];
+  if (endpoint === "user") finish({ username: "gitlab-user" });
+  if (endpoint === "projects/group%2Fsub%2Fproject") finish(state.gitlabUpstream);
+  if (endpoint === "projects/10/forks") finish(state.gitlabFork ? [state.gitlabFork] : []);
+  if (endpoint === "projects/10/fork") { state.gitlabFork = state.newGitlabFork; finish({ ...state.gitlabFork, import_status: "scheduled" }); }
+  if (endpoint === "projects/11") finish(state.gitlabFork);
+  if (endpoint === "projects/11/protected_branches/main") finish();
+  if (endpoint === "projects/11/deploy_keys") {
+    if (!args.includes("POST")) finish(state.keys);
+    state.keys.push({}); finish({});
+  }
 }
 finish("Unexpected command: " + command + " " + args.join(" "), 1);
 `;
@@ -102,6 +116,8 @@ const defaults = () => ({
   forkBranches: ["main", "feature/a#1", ...Array.from({ length: 50 }, (_, i) => `b${i}`)],
   newGithubFork: { id: 4, full_name: "github-user/project", fork: true, private: false, source: { id: 1 } },
   githubForks: [] as any[],
+  gitlabUpstream: { id: 10, path: "project", path_with_namespace: "group/sub/project", visibility: "public", default_branch: "main", namespace: { full_path: "group/sub" } },
+  newGitlabFork: { id: 11, path_with_namespace: "gitlab-user/project", visibility: "public", import_status: "finished", ssh_url_to_repo: "git@gitlab.test:gitlab-user/project.git" },
 });
 
 async function run(script: string, changes: object = {}, args?: string[]) {
@@ -114,7 +130,7 @@ async function run(script: string, changes: object = {}, args?: string[]) {
     await writeFile(join(data, "forgejo-cli/keys.json"), JSON.stringify({ hosts: { "forgejo.test": { type: "Application", token: "fake-forgejo-token" } } }));
     await writeFile(join(dir, "state.json"), JSON.stringify({ ...defaults(), ...changes }));
     await writeFile(join(dir, "preload.mjs"), preload);
-    for (const command of ["fj", "gh", "fj-from-github", "fj-to-github"]) {
+    for (const command of ["fj", "gh", "glab", "fj-from-github", "fj-to-github"]) {
       await writeFile(join(bin, command), cli, { mode: 0o755 });
     }
     const proc = Bun.spawn([
@@ -330,6 +346,82 @@ test("rejects collisions in the mirror namespace and in the Forgejo user's names
   }
 });
 
+const gitlabUrl = "https://gitlab.test/group/sub/project";
+const gitlabMirror = { id: 2, mirror: true, private: false, original_url: `${gitlabUrl}.git` };
+
+test("mirrors a public GitLab project without a token and never calls gh", async () => {
+  // A browser URL with a page suffix resolves to the same project.
+  const result = await run("fj-fork", { newMirror: gitlabMirror }, [`${gitlabUrl}/-/tree/main`, "forgejo.test"]);
+  expect(result.exitCode).toBe(0);
+  const calls = result.events.filter(event => event.command);
+  expect(calls.some(event => event.command === "gh" || event.command.startsWith("fj-"))).toBe(false);
+  expect(calls.filter(event => event.command === "glab").map(event => event.args)).toEqual([
+    ["api", "--hostname", "gitlab.test", "projects/group%2Fsub%2Fproject"],
+  ]);
+  expect(calls.find(event => event.args.includes("migrate")).args).toEqual(
+    ["-H", "forgejo.test", "repo", "migrate", "--mirror", "--service=gitlab", gitlabUrl, "mirror/project"],
+  );
+  expect(result.state.forkBranches).toEqual(["main"]);
+  expect(result.stdout).toContain("https://forgejo.test/forgejo-user/project");
+});
+
+test("mirrors a private GitLab project privately with glab's token, and rejects a GitHub mirror of the same name", async () => {
+  const gitlabUpstream = { ...defaults().gitlabUpstream, visibility: "internal" };
+  const result = await run("fj-fork", { gitlabUpstream, newMirror: { ...gitlabMirror, private: true } }, [gitlabUrl, "forgejo.test"]);
+  expect(result.exitCode).toBe(0);
+  const migrate = result.events.find(event => event.args?.includes("migrate")).args;
+  expect(migrate).toContain("--private");
+  expect(migrate).toContain("--token");
+  expect(result.stdout + result.stderr).not.toContain("fake-gitlab-token");
+
+  const collision = await run("fj-fork", { mirror: defaults().newMirror }, [gitlabUrl, "forgejo.test"]);
+  expect(collision.exitCode).toBe(1);
+  expect(mutations(collision.events)).toEqual([]);
+});
+
+test("builds a GitLab fork square: single-branch fork, unprotected default branch, writable deploy key, then sync", async () => {
+  const result = await run("fj-fork", { newMirror: gitlabMirror }, ["--square", `${gitlabUrl}.git`, "forgejo.test"]);
+  expect(result.exitCode).toBe(0);
+  const glab = result.events.filter(event => event.command === "glab").map(event => event.args.slice(3));
+  expect(glab).toEqual([
+    ["projects/group%2Fsub%2Fproject"],
+    ["user"],
+    ["--method", "GET", "projects/10/forks", "-f", "owned=true"],
+    ["--method", "POST", "projects/10/fork", "-f", "branches=main"],
+    ["projects/11"], // the new fork is polled until its import finishes
+    ["--method", "DELETE", "projects/11/protected_branches/main"],
+    ["projects/11/deploy_keys?per_page=100"],
+    ["--method", "POST", "projects/11/deploy_keys", "-f", "title=Forgejo push mirror: forgejo.test/forgejo-user/project", "-f", "key=ssh-ed25519 AAAATEST mirror", "-F", "can_push=true"],
+  ]);
+  const posts = result.events.filter(event => event.method === "POST");
+  expect(posts.map(event => event.api)).toEqual(["repos/forgejo-user/project/push_mirrors", "repos/forgejo-user/project/push_mirrors-sync"]);
+  expect(posts[0].body).toEqual({ remote_address: "git@gitlab.test:gitlab-user/project.git", interval: "8h", sync_on_commit: true, use_ssh: true });
+  expect(result.events.at(-1).api).toBe("repos/forgejo-user/project/push_mirrors-sync");
+  expect(result.events.some(event => event.command === "gh" || event.command === "fj-to-github")).toBe(false);
+  expect(result.stdout).toContain("https://gitlab.test/gitlab-user/project");
+});
+
+test("resumes a GitLab square without forking, unprotecting, or adding keys, and rejects your own namespace", async () => {
+  const data = defaults();
+  const existing = {
+    mirror: gitlabMirror, forgejoFork: data.newForgejoFork, gitlabFork: data.newGitlabFork,
+    mirrors: [{ remote_address: "git@gitlab.test:gitlab-user/project.git", public_key: "ssh-ed25519 AAAATEST forgejo" }],
+  };
+  const result = await run("fj-fork", { ...existing, keys: [{ key: "ssh-ed25519 AAAATEST gitlab", can_push: true }] }, ["--square", gitlabUrl, "forgejo.test"]);
+  expect(result.exitCode).toBe(0);
+  expect(result.events.filter(event => event.args?.includes("POST") || event.args?.includes("DELETE"))).toEqual([]);
+  expect(mutations(result.events).map(event => event.api)).toEqual(["repos/forgejo-user/project/push_mirrors-sync"]);
+
+  const readOnly = await run("fj-fork", { ...existing, keys: [{ key: "ssh-ed25519 AAAATEST", can_push: false }] }, ["--square", gitlabUrl, "forgejo.test"]);
+  expect(readOnly.exitCode).toBe(1);
+  expect(mutations(readOnly.events)).toEqual([]);
+
+  const own = await run("fj-fork", { gitlabUpstream: { ...data.gitlabUpstream, namespace: { full_path: "GitLab-User" } } }, ["--square", gitlabUrl, "forgejo.test"]);
+  expect(own.exitCode).toBe(1);
+  expect(own.stderr).toContain("Cannot create a personal GitLab fork of your own repository");
+  expect(mutations(own.events)).toEqual([]);
+});
+
 test("prints help for fj-fork without invoking any CLI", async () => {
   const result = await run("fj-fork", {}, ["--help"]);
   expect(result.exitCode).toBe(0);
@@ -344,6 +436,8 @@ test("rejects invalid references and unknown flags before invoking any CLI", asy
     ["fj-fork", ["upstream/project", "https://forgejo.test"]],
     ["fj-fork", ["--unknown", "upstream/project"]],
     ["fj-fork", ["--square"]],
+    ["fj-fork", ["http://gitlab.test/group/project"]],
+    ["fj-fork", ["https://gitlab.test/project"]],
   ] as const) {
     const result = await run(script, {}, [...args]);
     expect(result.exitCode).toBe(1);
