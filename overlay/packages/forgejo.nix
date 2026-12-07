@@ -6,11 +6,11 @@
 }: let
   # Reuse nixpkgs' build recipe so the backend and frontend share the fork pin.
   package = import (path + "/pkgs/by-name/fo/forgejo/generic.nix") {
-    version = "16.0.3-unstable-2026-11-25";
-    rev = "0c531c6c1fb85db76acd3b6a96984595e5ac1934";
-    hash = "sha256-P9WzZxzmBr88gFnB+mdyNdXbYDvGRtGIvjgLU0NUdWc=";
-    npmDepsHash = "sha256-IjWhDYewobHG57taeJLKjhm/6/YKH5uiEse1nos3g3I=";
-    vendorHash = "sha256-4pjrHK4akKjEzV2QBIcTu1XDF6jFarT8tZDAdy9xZuA=";
+    version = "16.0.3-unstable-2026-12-02";
+    rev = "45491f7ab314325742a93b176d0922e75ccbf2e2";
+    hash = "sha256-1Jvia687MR9ooklSwIMxThLQNDaqXQ+h79rUXIjg9Ik=";
+    npmDepsHash = "sha256-QRANXXDhyPkqa1LPLinRJQtoichN/QXHjCAosrx0K2g=";
+    vendorHash = "sha256-O20sIXFaian8O/s4hPPNobAaldSe+2DES7VTa4eX1cU=";
   };
 in
   (callPackage package {
