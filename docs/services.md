@@ -50,9 +50,15 @@ rather than tracking `:latest`, because `oci-containers` only pulls when the ref
 is absent locally. A single container process serves the typed API, the streamable-HTTP
 MCP endpoint, authentication, QuickJS code execution, and the web console, backed by a
 libSQL file; no external database or worker is involved. Its published port is bound to
-`127.0.0.1:4788` because Docker publishes ports past the NixOS firewall, so the tailnet
-Caddy proxy is the only reachable entrypoint, exposing the `executor` alias at
-`https://executor.loem.lferraz.dev`. State lives in a root-owned bind mount at
+`127.0.0.1:4788` because Docker publishes ports past the NixOS firewall, and
+`executor-mcp-proxy.service` (`servers/loem/executor-mcp-proxy/`) sits in front of it on
+`127.0.0.1:4789` so the tailnet Caddy proxy exposes the `executor` alias at
+`https://executor.loem.lferraz.dev` through that compatibility hop. The proxy returns
+`405 Method Not Allowed` for `GET /mcp` (avoiding Executor holding standalone SSE response
+headers open indefinitely) and `202 Accepted` for pre-session
+`notifications/roots/list_changed` notifications on `POST /mcp` (working around
+Antigravity's pre-`initialize` race), forwarding all other traffic unchanged. State lives in
+a root-owned bind mount at
 `/var/lib/executor`, holding `data.db` plus the session secret and the master key for
 stored secrets that the container generates on first boot; `EXECUTOR_WEB_BASE_URL`
 matches the proxied URL so browser logins are not rejected as invalid-origin, and
