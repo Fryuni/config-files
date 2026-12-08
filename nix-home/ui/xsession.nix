@@ -502,8 +502,11 @@ in {
 
   services.picom = {
     enable = true;
-    backend = "xrender";
+    backend = "glx";
+    vSync = true;
     settings = {
+      unredir-if-possible = true;
+      xrender-sync-fence = true;
       corner-radius = 4;
       round-borders = 1;
       # opacity-rule = [

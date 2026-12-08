@@ -2,9 +2,7 @@
   pkgs,
   config,
   ...
-}: let
-  inherit (pkgs) lib;
-in {
+}: {
   environment.systemPackages = with pkgs; [
     nvtopPackages.nvidia
   ];
@@ -13,7 +11,7 @@ in {
   environment.sessionVariables = {
     __GLX_VENDOR_LIBRARY_NAME = "nvidia";
 
-    # Use legacy DRM flip (helps with some rendering issues)
+    # Allow G-Sync/VRR when a VRR-capable display is connected
     __GL_GSYNC_ALLOWED = "1";
     __GL_VRR_ALLOWED = "1";
 
@@ -48,17 +46,6 @@ in {
 
       intelBusId = "PCI:0:2:0";
       nvidiaBusId = "PCI:1:0:0";
-    };
-  };
-
-  specialisation = {
-    on-the-go.configuration = {
-      system.nixos.tags = ["on-the-go"];
-      hardware.nvidia = {
-        prime.offload.enable = lib.mkForce true;
-        prime.offload.enableOffloadCmd = lib.mkForce true;
-        prime.sync.enable = lib.mkForce false;
-      };
     };
   };
 }
