@@ -54,7 +54,11 @@
       tag.gpgSign = true;
       gpg.format = "ssh";
 
-      push.default = "upstream";
+      branch.autoSetupMerge = "simple";
+      push = {
+        default = "simple";
+        autoSetupRemote = true;
+      };
     };
   };
 
