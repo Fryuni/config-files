@@ -38,9 +38,10 @@ nix run .#fmt       # Run statix fix, then alejandra
 ## Dependency updates
 
 ```bash
-just update                 # Update flake inputs and custom overlay packages
+just update                 # Update flake inputs, overlay packages, and container image pins
 just update-flake           # Update flake.lock only
 just update-overlays        # Update registered overlay packages
+just update-images          # Re-pin container images that follow a registry tag
 just update-package <name>  # Update one package or family
 ```
 
@@ -80,6 +81,14 @@ hand-maintained package list anywhere else:
   excluding drafts and prereleases. Unchanged releases are skipped. It also runs through
   `just update`; use `overlay/packages/update-vite-plus.py --no-commit` to review an
   update without staging or committing it.
+
+### Container image pins
+
+`just update-images` runs `servers/update-image-pin.sh <file> <tag>` for each image
+that follows a registry tag: it reads the single `<image>@sha256:...` reference in that
+file, resolves the tag's current digest, rewrites the reference and commits the change.
+Only Hermes is enrolled; an image joins by adding its line to the recipe. Images pinned
+to a chosen release, such as Hollama, stay out.
 
 ### Package inputs
 

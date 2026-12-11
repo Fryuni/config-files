@@ -16,6 +16,7 @@
     ./fava.nix
     ./forgejo.nix
     ./github-actions.nix
+    ./hermes.nix
     ./matrix.nix
     ./metrics
     ./networking.nix

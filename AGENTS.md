@@ -49,7 +49,7 @@ nix run .#fmt                # Run statix fix + alejandra
 ### Dependency Updates
 
 ```bash
-just update                  # Update flake + overlays + custom packages
+just update                  # Update flake + overlays + custom packages + image pins
 just update-flake            # Update flake.lock only
 ```
 

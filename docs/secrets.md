@@ -81,6 +81,9 @@ building a new image or deploying.
   with the dedicated identity. Rotating its password requires changing the
   restic repository key as well as the encrypted source; replacing the source
   alone does not rotate the existing repository.
+- Hermes gateway credentials and the Webapp sign-in are environment variables in
+  [secrets/loem/hermes-env](../secrets/loem/hermes-env), a Docker env file that Loem
+  passes to the container. See [Hermes](ai-tools.md#hermes) for editing and rotation.
 - [Shared Nix cache](nix-store-cache.md#credential-maintenance) covers the cache write
   token and daemon credentials.
 - [Forgejo Actions runners](../servers/loem/forgejo-actions.md) covers runner UUIDs and

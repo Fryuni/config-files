@@ -77,6 +77,11 @@ Loem hosts Novelmaker, a novel-writing app with AI drafting, on demand at
 sign-in, so the Tailnet is its only access control. See
 [Novelmaker operation](docs/ai-tools.md#novelmaker).
 
+Loem runs the Hermes Agent messaging gateway in a Docker container, using its local
+CLIProxyAPI for models, with the Hermes Webapp at `https://hermes.loem.lferraz.dev`
+through the private Tailnet proxy behind a username and password. See
+[Hermes operation](docs/ai-tools.md#hermes).
+
 Loem also serves Fava on demand at `https://fava.loem.lferraz.dev` from the
 `~/IsoWorkspaces/finances` Beancount repository synced across `note` and `loem`. See
 [Fava](docs/services.md#fava).
@@ -170,5 +175,5 @@ available as `#basic`.
 | Backup policy, operation, service coverage, and recovery | [Backups and recovery](docs/backups.md) |
 | Desktop sessions, shell display access, and tray icons | [Notebook desktop](docs/desktop.md) |
 | Forgejo, Actions runners, Executor, metrics, and private networking | [Hosted services and Tailnet access](docs/services.md) |
-| T3 Code, Hollama, Novelmaker, Claude Code, and Herdr configuration | [AI tools](docs/ai-tools.md) |
+| T3 Code, Hollama, Novelmaker, Hermes, Claude Code, and Herdr configuration | [AI tools](docs/ai-tools.md) |
 | Cache authentication, upload queues, and telemetry | [Shared Nix cache](docs/nix-store-cache.md) |

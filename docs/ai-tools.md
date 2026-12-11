@@ -126,6 +126,60 @@ are not interrupted. Provider keys and models are configured in the app
 
 The in-app translation editor cannot save: it writes into the read-only program folder.
 
+## Hermes
+
+`servers/loem/hermes.nix` runs the [Hermes Agent](https://hermesagent.com/docs/user-guide/docker)
+messaging gateway (`gateway run`) on `loem` as the `hermes` Docker container through
+`virtualisation.oci-containers`, pinned by the multi-arch index digest of `:latest`.
+`just update-images`, part of `just update` and so of the weekly update workflow,
+moves the pin to the current digest.
+
+The gateway serves the Webapp on container port 9120, published only on
+`127.0.0.1:9120`. The private Tailnet Caddy proxy exposes it at
+`https://hermes.loem.lferraz.dev`, keeping the browser's Host and Origin, which the
+Webapp checks against `webapp.public_url`. Caddy reaches the container from the default
+bridge's gateway, `172.17.0.1`, listed in `dashboard.trusted_proxies` so that its
+forwarded protocol and client address are trusted. A Webapp reachable beyond the
+container's loopback refuses to start without a sign-in provider, so it uses the
+username and password in the environment secret below. Anyone who signs in acts as the
+single owner, with the agent's terminal and file tools inside the container.
+
+Everything lives in `/var/lib/hermes`, mounted at `/opt/data` and owned by the image's
+runtime user (UID 10000): `config.yaml`, sessions, memories, skills and the SQLite
+databases. On the first start the service seeds `config.yaml` with the Webapp settings
+above, a custom provider at `http://llm.loem.lferraz.dev/v1` (CLIProxyAPI) and the
+model `claude-fable-5-2`.
+Hermes owns the file afterwards, so later changes are made in place, for example with
+`sudo docker exec -it hermes hermes model`; the seed is not applied again. The
+container uses Tailscale's resolver (`--dns=100.100.100.100`), which answers the proxy
+name and public names alike, whether or not Tailscale was up when it was created.
+
+Gateway credentials and the Webapp sign-in are environment variables from the agenix
+secret `secrets/loem/hermes-env`, passed to the container as a Docker env file: one
+`KEY=VALUE` per line, no quoting. The sign-in is `HERMES_DASHBOARD_BASIC_AUTH_USERNAME`,
+`_PASSWORD` and the session signing key `_SECRET`; read the generated password with
+`agenix -d secrets/loem/hermes-env`. To add or rotate a value, such as
+`TELEGRAM_BOT_TOKEN`:
+
+```bash
+agenix -e secrets/loem/hermes-env
+just rekey
+git add -A secrets/loem/hermes-env secrets/rekeyed/loem
+```
+
+Deploying the change restarts the container. Environment variables take precedence
+over `/var/lib/hermes/.env`.
+
+The service backup captures `/var/lib/hermes` with online SQLite exports while the
+gateway keeps running, so conversations and scheduled runs are not interrupted.
+
+```bash
+systemctl is-active docker-hermes.service
+journalctl -u docker-hermes.service --since '10 minutes ago'
+sudo docker exec -it hermes hermes chat -Q -q 'Reply with OK'
+curl -s https://hermes.loem.lferraz.dev/api/status | jq '.auth_required, .auth_providers'
+```
+
 ## Claude Code
 
 The shared terminal AI module installs `llm-agents.claude-code` with a wrapper that

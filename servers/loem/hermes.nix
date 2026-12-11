@@ -1,0 +1,78 @@
+# Hermes Agent messaging gateway and Webapp (https://hermesagent.com/docs/user-guide/docker)
+{
+  config,
+  pkgs,
+  ...
+}: let
+  stateDir = "/var/lib/hermes";
+  # The image's unprivileged runtime user.
+  uid = "10000";
+  alias = "hermes";
+  webappPort = 9120;
+  envSecret = ../../secrets/loem/hermes-env;
+  seedConfigFile = (pkgs.formats.yaml {}).generate "hermes-config.yaml" {
+    model = {
+      provider = "custom";
+      model = "claude-fable-5-2";
+      base_url = "http://llm.loem.lferraz.dev/v1";
+      # CLIProxyAPI accepts tailnet requests without a key; Hermes needs a non-empty value.
+      api_key = "none";
+    };
+    webapp = {
+      enabled = true;
+      # The container's own loopback is unreachable through the published port.
+      host = "0.0.0.0";
+      port = webappPort;
+      public_url = "https://${alias}.${config.services.lferrazTailnetAccess.baseHost}";
+    };
+    # Caddy arrives through the default bridge's gateway; trusting it lets
+    # X-Forwarded-Proto mark the session cookies Secure.
+    dashboard.trusted_proxies = ["172.17.0.1"];
+  };
+in {
+  # Gateway and Webapp sign-in credentials as KEY=VALUE lines (Docker --env-file syntax).
+  age.secrets.hermes-env.rekeyFile = envSecret;
+
+  virtualisation.oci-containers.containers.hermes = {
+    # Multi-arch index digest of :latest, re-pinned by `just update-images`.
+    image = "nousresearch/hermes-agent@sha256:46cb0bc70cdcbacd875b6594c28bc57c71b802fb8858742f2661cdc2405268d2";
+    cmd = ["gateway" "run"];
+    # Docker publishes ports past the NixOS firewall, so bind to loopback and
+    # let Caddy be the only reachable entrypoint.
+    ports = ["127.0.0.1:${toString webappPort}:${toString webappPort}"];
+    volumes = ["${stateDir}:/opt/data"];
+    environmentFiles = [config.age.secrets.hermes-env.path];
+    # Docker copies the host's resolvers when it creates the container; before
+    # Tailscale is up that leaves public DNS, which cannot resolve the proxy name.
+    extraOptions = ["--dns=100.100.100.100"];
+  };
+
+  systemd.services."${config.virtualisation.oci-containers.backend}-hermes" = {
+    wants = ["cli-proxy-api.service"];
+    after = ["cli-proxy-api.service"];
+    # The decrypted path never changes, so restart when the credentials do.
+    restartTriggers = [(builtins.hashFile "sha256" envSecret)];
+    # Seed the configuration once; Hermes owns and rewrites it afterwards.
+    preStart = ''
+      install -d -m 0700 -o ${uid} -g ${uid} ${stateDir}
+      if [[ ! -e ${stateDir}/config.yaml ]]; then
+        install -m 0600 -o ${uid} -g ${uid} ${seedConfigFile} ${stateDir}/config.yaml
+      fi
+    '';
+  };
+
+  services.machineBackups.directories = [
+    {
+      name = "hermes";
+      kind = "sqlite";
+      paths = [stateDir];
+      # Stopping the gateway would drop conversations and scheduled runs in progress.
+      writerCoverageNote = "SQLite databases use consistent online exports. Sessions, memories, skills, credentials and configuration are read live while the gateway runs.";
+    }
+  ];
+
+  # Preserve the browser's Host and Origin for the Webapp's allowlist checks.
+  services.lferrazTailnetAccess.proxy.aliases.${alias} = ''
+    reverse_proxy 127.0.0.1:${toString webappPort}
+  '';
+}

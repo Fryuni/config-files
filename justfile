@@ -37,7 +37,7 @@ tree-home:
 tree-sys:
   nix-tree --derivation "{{sysRoot}}"
 
-update: update-flake update-overlays
+update: update-flake update-overlays update-images
 
 update-llm:
   nix flake update llm-agents
@@ -62,6 +62,10 @@ update-overlays:
   git add overlay
   git diff --cached --quiet -- overlay || git commit -m "chore: Update overlays" -- overlay
 
+
+# Re-pin container images that follow a registry tag; each updater commits its own change.
+update-images:
+  servers/update-image-pin.sh servers/loem/hermes.nix latest
 
 # Update a single package or family from overlay/registry.nix
 # (e.g. `just update-package pulumi`).
