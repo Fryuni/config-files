@@ -11,8 +11,9 @@ peer cache; host SSH keys remain in use for normal SSH and agenix. The remote se
 ## Configuration and authentication
 
 The shared `services.nixStoreCache` settings expose `endpoint`, `tokenFile`,
-`uploadConcurrency` (a positive integer, default `1`), and `maxQueueAgeSeconds` (a
-positive integer, default `604800`, or seven days). Nix and Cachix connect directly to
+`uploadConcurrency` (a positive integer, default `1`), `retryDelaySeconds` (a positive
+integer, default `900`), and `maxQueueAgeSeconds` (a positive integer, default `604800`,
+or seven days). Nix and Cachix connect directly to
 `https://nix-cache.fryuni.dev` for substitution and uploads; there is no local proxy.
 Agenix decrypts `secrets/nix-store-cache-token` to a root-owned, mode `0600` runtime
 file containing only the write token. On every machine, the daemon startup hook
@@ -54,9 +55,13 @@ token is never embedded in a store path or command-line argument. Uploads includ
 reference closures so dependencies need not finish separate uploads first. The root
 service reads the local store directly, independently of the build daemon. Successful
 uploads remove their queue entries; failures log a warning and retain entries for retry.
-Each drain pass is followed by a five-second pause, and systemd restarts an interrupted
-worker. Pending entries survive service restarts and reboots and keep their closures
-alive through garbage collection until uploaded or expired. Inspect failures with
+A drain pass without failures is followed by a five-second pause; a pass with any failed
+upload is followed by `retryDelaySeconds` (default `900`, or fifteen minutes), because a
+path that fails deterministically, such as one whose contents no longer match its
+registered NAR hash, is otherwise re-uploaded every few seconds and every attempt is
+billed by the cache host. Systemd restarts an interrupted worker. Pending entries
+survive service restarts and reboots and keep their closures alive through garbage
+collection until uploaded or expired. Inspect failures with
 `journalctl -u nix-store-cache-upload.service`. Substituted paths do not run the hook;
 existing store paths are not automatically backfilled. Other configured substituters
 remain available during a cache outage.

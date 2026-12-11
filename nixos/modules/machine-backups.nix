@@ -98,7 +98,8 @@
       ++ cfg.extraPackages
       ++ (homeDeclarations.extraPackages or []);
     text = ''
-      exec python3 ${backupSource}/runner.py --config ${cfg.configFile} "$@"
+      # -B: bytecode written next to the sources would corrupt the store path's NAR hash.
+      exec python3 -B ${backupSource}/runner.py --config ${cfg.configFile} "$@"
     '';
   };
   runtimeConfig = {

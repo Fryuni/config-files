@@ -94,9 +94,9 @@
     else
       echo "warning: upload failed for $path; retaining GC root for retry" >&2
       ${recordFailure}
+      # Any status but 255 lets xargs drain the remaining queue and report the failure.
+      exit 1
     fi
-    # Failed uploads must not prevent xargs from draining the remaining queue.
-    exit 0
   '';
 
   uploadQueue = pkgs.writeShellScript "drain-nix-store-cache-queue" ''
@@ -109,9 +109,14 @@
     exec 9>${queueDirectory}/.lock
     ${pkgs.util-linux}/bin/flock -n 9
     while true; do
-      ${pkgs.findutils}/bin/find ${queueDirectory} -maxdepth 1 -type l -print0 \
-        | ${pkgs.findutils}/bin/xargs -0 -r -n 1 -P ${toString cfg.uploadConcurrency} ${uploadPath}
-      ${pkgs.coreutils}/bin/sleep 5
+      if ${pkgs.findutils}/bin/find ${queueDirectory} -maxdepth 1 -type l -print0 \
+        | ${pkgs.findutils}/bin/xargs -0 -r -n 1 -P ${toString cfg.uploadConcurrency} ${uploadPath}; then
+        ${pkgs.coreutils}/bin/sleep 5
+      else
+        # A path that fails deterministically would otherwise be re-uploaded every
+        # few seconds, and every attempt is billed by the cache host.
+        ${pkgs.coreutils}/bin/sleep ${toString cfg.retryDelaySeconds}
+      fi
     done
   '';
 
@@ -208,7 +213,13 @@ in {
     uploadConcurrency = mkOption {
       type = types.ints.positive;
       default = 1;
-      description = "Maximum concurrent Cachix upload processes. Each process may use multiple HTTP connections for multipart uploads. Failed uploads remain queued and are retried after each drain pass and a five-second pause.";
+      description = "Maximum concurrent Cachix upload processes. Each process may use multiple HTTP connections for multipart uploads. Failed uploads remain queued and are retried after `retryDelaySeconds`.";
+    };
+
+    retryDelaySeconds = mkOption {
+      type = types.ints.positive;
+      default = 15 * 60;
+      description = "Pause before the next drain pass when any upload in the previous pass failed. Passes without failures are followed by a five-second pause.";
     };
 
     maxQueueAgeSeconds = mkOption {
