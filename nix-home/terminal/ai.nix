@@ -30,10 +30,8 @@
     ];
 
     home.packages = with pkgs; [
-      llm-agents.opencode2
       llm-agents.agent-browser
       llm-agents.t3code
-      llm-agents.crush
       (pkgs.lib.makeAuthWrapper llm-agents.claude-code {
         ANTHROPIC_BASE_URL = "https://llm.loem.lferraz.dev";
         # Loem does not require a key; satisfy Claude Code's client-side auth check.
@@ -42,15 +40,11 @@
         CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC = "1";
       })
       llm-agents.antigravity-cli
-      # (pkgs.lib.makeAuthWrapper llm-agents.antigravity-cli {
-      #   AGY_LLM_GATEWAY_URL = "https://llm.loem.lferraz.dev";
-      #   AGY_LLM_GATEWAY_API_KEY = "loem";
-      # })
       (pkgs.lib.makeAuthWrapper llm-agents.omp {
-        OPENROUTER_API_KEY = {file = config.age.secrets.openrouter-key.path;};
+        # OPENROUTER_API_KEY = {file = config.age.secrets.openrouter-key.path;};
       })
       (pkgs.lib.makeAuthWrapper llm-agents.pi {
-        OPENROUTER_API_KEY = {file = config.age.secrets.openrouter-key.path;};
+        # OPENROUTER_API_KEY = {file = config.age.secrets.openrouter-key.path;};
       })
 
       # AI auxiliary tools
@@ -78,6 +72,7 @@
       };
 
       crush = {
+        enable = false;
         package = pkgs.llm-agents.crush;
         settings = {
           providers.loem = {
