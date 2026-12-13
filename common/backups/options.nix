@@ -24,7 +24,7 @@
       // {
         name = lib.mkOption {
           type = lib.types.nonEmptyStr;
-          description = "Service unit to stop and restart around the direct backup.";
+          description = "Service unit to stop only while this capture's state is staged, then restart.";
         };
       };
   };
@@ -47,7 +47,7 @@
     units = lib.mkOption {
       type = lib.types.listOf unitType;
       default = [];
-      description = "System or user service units to pause until restic finishes reading and uploading selected state.";
+      description = "System or user service units to pause only while this capture's own state is copied into staging; they resume before the next capture and before upload.";
     };
     discoverUnits = lib.mkOption {
       type = lib.types.listOf discoveryType;
@@ -67,12 +67,12 @@
     hardlinkSnapshot = lib.mkOption {
       type = lib.types.bool;
       default = false;
-      description = "Hard-link sources into staging before upload so writers that replace files by rename (such as Git) keep running; sources must share the staging filesystem. Listed units are frozen only while linking (and exporting the coordinated database snapshot) instead of stopped through upload. Unsupported by sqlite captures.";
+      description = "Hard-link sources into staging before upload so writers that replace files by rename (such as Git) keep running; sources must share the staging filesystem. Listed units are frozen only while linking (and exporting the coordinated database snapshot) instead of stopped for a copy. Unsupported by sqlite captures.";
     };
     stopForSnapshot = lib.mkOption {
       type = lib.types.bool;
       default = false;
-      description = "With hardlinkSnapshot, stop and restart listed units around linking instead of freezing them, for writers that buffer data in memory or append to existing files (such as RocksDB). The service is down for its restart time instead of the whole upload.";
+      description = "With hardlinkSnapshot, stop and restart listed units around linking instead of freezing them, for writers that buffer data in memory or append to existing files (such as RocksDB). The service is down for its restart time instead of a copy of its state.";
     };
   };
   coordinatedType = lib.types.submodule {
@@ -124,7 +124,7 @@
           pauseOpenWriters = lib.mkOption {
             type = lib.types.bool;
             default = false;
-            description = "Suspend detected processes holding SQLite source files open until the consistent direct backup finishes.";
+            description = "Suspend detected processes holding SQLite source files open while this capture's state is staged.";
           };
           writerUid = lib.mkOption {
             type = lib.types.nullOr lib.types.ints.unsigned;

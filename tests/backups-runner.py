@@ -495,7 +495,8 @@ threading.Event.wait = wait
         self.assertEqual((restored / "alias").readlink(), Path("identity.key"))
         self.assertEqual((restored / "identity.key").stat().st_mode & 0o777, 0o600)
 
-    def test_stalled_direct_upload_is_aborted_and_managed_services_recover(self):
+    def managed_app(self, during_backup):
+        """Fake systemd for app.service and run ``during_backup`` inside restic's backup command."""
         spec = importlib.util.spec_from_file_location("capture_fixture", Path(__file__).with_name("backups-capture.py"))
         fixture = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(fixture)
@@ -505,23 +506,46 @@ threading.Event.wait = wait
         services.fake_services({"app.service": True})
         real_restic = shutil.which("restic")
         wrapper = services.root / "bin/restic"
-        wrapper.write_text("#!" + sys.executable + "\n" + """
-import json, os, pathlib, sys, time
-if 'backup' in sys.argv:
-    assert not json.loads(pathlib.Path(os.environ['CAPTURE_TEST_UNITS']).read_text())['app.service']
-    time.sleep(30)
-else:
-    os.execv(REAL, [REAL, *sys.argv[1:]])
-""".replace("REAL", repr(real_restic)))
+        wrapper.write_text("#!" + sys.executable + "\nimport json, os, pathlib, sys, time\nif 'backup' in sys.argv:\n    " +
+                           during_backup + "\nos.execv(REAL, [REAL, *sys.argv[1:]])\n".replace("REAL", repr(real_restic)))
         wrapper.chmod(0o755)
-        self.config["timeoutSeconds"] = 1
+        return services
+
+    def test_managed_services_are_running_again_while_restic_uploads(self):
+        services = self.managed_app("assert json.loads(pathlib.Path(os.environ['CAPTURE_TEST_UNITS']).read_text())['app.service'], 'upload must not hold the service stopped'")
+        app = self.source / "app"
+        app.mkdir()
+        (app / "state").write_text("staged while stopped")
+        (self.source / "notes").write_text("ordinary home file")
+        # Like the home scope: the service's directory lies inside a directory selected as a whole.
+        self.config["scopes"] = {"services": {"paths": [str(self.source)], "captures": [
+            {"name": "app", "kind": "files", "paths": [str(app)], "units": [{"name": "app.service"}]},
+        ]}}
+        self.cli("backup", "--scope", "services")
+        actions = [json.loads(line)["action"] for line in services.service_calls.read_text().splitlines()]
+        self.assertEqual([action for action in actions if action != "is-active"], ["stop", "start"])
+        target = self.root / "staged-restore"
+        self.cli("restore-test", "--host", "loem", "--scope", "services", "--target", str(target))
+        staged = Path(self.config["stateDirectory"]) / "staging/services/tree" / app.relative_to("/")
+        self.assertEqual((target / staged.relative_to("/") / "state").read_text(), "staged while stopped")
+        self.assertEqual((target / self.source.relative_to("/") / "notes").read_text(), "ordinary home file")
+        self.assertFalse((target / app.relative_to("/")).exists(), "the running service's live files must not be uploaded beside its staged copy")
+        self.assertFalse(staged.exists(), "staged copies must be removed after upload")
+
+    def test_stalled_upload_is_aborted_without_a_complete_restore_point(self):
+        services = self.managed_app("time.sleep(30)")
+        (self.source / "state").write_text("staged while stopped")
+        self.config["uploadStallSeconds"] = 1
         self.config["scopes"] = {"services": {"captures": [
             {"name": "app", "kind": "files", "paths": [str(self.source)], "units": [{"name": "app.service"}]},
         ]}}
-        result = self.cli("backup", "--scope", "services", expected=1)
-        self.assertIn("interruption limit expired", result.stderr)
+        result = self.cli("backup", "--scope", "services", expected=75)
+        self.assertIn("Upload made no progress", result.stderr)
+        state = json.loads((Path(self.config["stateDirectory"]) / "state.json").read_text())
+        self.assertTrue(state["lastFailure"]["backup:services"]["transient"], "a stalled upload must be retried")
         self.assertTrue(json.loads(services.service_state.read_text())["app.service"])
         self.assertFalse(self.snapshots())
+        self.assertFalse((Path(self.config["stateDirectory"]) / "staging/services/tree" / self.source.relative_to("/")).exists(), "staged copies must be removed after a failed upload")
 
     def test_native_victoria_links_are_recoverable_after_snapshot_cleanup(self):
         storage = self.source / "metrics"

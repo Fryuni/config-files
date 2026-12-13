@@ -47,10 +47,13 @@ data referenced by any retained restore point.
   deletion. The user has configured snapshot contents to be hidden from within
   the Box; the actual automatic snapshot schedule has not been independently
   verified.
-- Read selected service files directly with restic instead of duplicating file
-  trees locally. Keep affected services and detected writers paused through
-  preparation and upload where an online capture is unavailable. The default
-  interruption limit is one hour, configurable through
+- Read service files directly with restic wherever their writer can stay online.
+  Where an online capture is unavailable, pause only that service and its
+  detected writers, and only while its own state is staged locally (native
+  database exports plus a copy or hard-link tree of its files). It resumes
+  before the next capture starts and before upload, so no service waits on
+  another service's capture or on the upload. The default interruption limit is
+  one hour per capture, configurable through
   `services.machineBackups.interruptionTimeoutSeconds`; expiry aborts the backup
   and triggers recovery without marking the snapshot complete.
 - Keep CLIProxyAPI and T3 Code online throughout both backup scopes to avoid
@@ -252,9 +255,9 @@ and [repository encryption](https://restic.readthedocs.io/en/stable/070_encrypti
 ## Capture strategy and validation
 
 Use application-supported online captures where verified. Otherwise pause the
-affected writers while restic backs up the selected source files directly,
-within the configured interruption budget, except for the explicitly accepted
-live-file policy for CLIProxyAPI and T3 Code. Preserve ownership, modes,
+affected writers only while their state is staged locally, within the configured
+interruption budget, and upload the staged files once they run again, except for
+the explicitly accepted live-file policy for CLIProxyAPI and T3 Code. Preserve ownership, modes,
 symlinks, and relevant ACLs/xattrs. A service capture succeeds when the selected
 data meets its declared recovery policy, including the live-file exceptions above.
 
@@ -335,10 +338,10 @@ an offline machine's history must not age out merely because the other machine
 continues backing up. Restic's `--keep-within-*` semantics support these windows.
 [Retention and grouping](https://restic.readthedocs.io/en/stable/060_forget.html#removing-snapshots-according-to-a-policy)
 
-Source services stopped during preparation remain paused through the direct
-restic backup. Recovery runs after upload, on failure, or at the configured
-interruption deadline. A complete tag is added only after both upload and
-service/writer recovery succeed.
+Source services are stopped only while their own state is staged and run again
+before the restic backup starts. Recovery runs as soon as that capture is
+staged, on failure, or at the configured interruption deadline. A failed
+recovery fails the capture before upload, so it never becomes a complete restore point.
 
 ## Corpus archive
 
@@ -694,10 +697,12 @@ Choose only one maintenance owner.
 [Capture preparation](../common/backups/capture.py) supplies a literal,
 NUL-delimited `--files-from-raw` list to [the runner](../common/backups/runner.py).
 Restic reads the selected source files directly and applies scoped `--exclude`
-patterns. There is no local preseed or final rsync copy. The next run of each
-scope removes its legacy staged file tree before preparing native artifacts.
-Staging still needs space for SQLite backup files, PostgreSQL dumps and the
-compressed locked Nix source cache; ordinary files and the AI exchange corpus
+patterns. Captures that must pause a service are the exception: `rsync` copies
+their files into staging while only that service is paused, restic reads the
+copy, and the copy is removed after upload. The next run of each scope removes
+any leftover staged file tree before preparing native artifacts. Staging needs
+space for those copies, SQLite backup files, PostgreSQL dumps and the compressed
+locked Nix source cache; home files, online services and the AI exchange corpus
 require no duplicate payload.
 
 The capture delegates managed-unit stop and restart operations to a separate
@@ -705,9 +710,12 @@ transient systemd recovery service. Before stopping anything, that service recor
 a lease for the units that were active and acknowledges the stop before the
 backup reads their state. It runs outside the backup job's cgroup and restarts
 units in reverse order if the entire job dies, including SIGKILL, or reaches the
-interruption deadline. Restic is killed on timeout; its snapshot remains
-incomplete. Normal cleanup requests restart after upload and waits for
-acknowledgement before the runner adds the complete tag. Services that were
+interruption deadline. Normal cleanup requests restart as soon as that capture's
+state is staged and waits for acknowledgement before the next capture starts, so
+captures never hold each other's services down. The upload itself has no time
+limit, but restic is killed once its progress counters stop advancing for 15
+minutes, leaving the restore point incomplete rather than holding the local
+operation lock; the run is retried like any other transient failure. Services that were
 already inactive stay inactive. Recovery retries unsuccessful starts and resumes
 saved leases after restarting. An unfinished lease blocks another backup of the
 same units. Timed-out service commands terminate their whole process group so
@@ -719,16 +727,16 @@ managed services and independent desktop backends remain running throughout
 capture and upload. Its associated files are read live under the accepted policy
 above. Both T3 and CLIProxyAPI record their live-file limitations in the capture
 manifest. For other SQLite captures requiring coordinated state, associated
-keys, configurations and attachments are read directly during the same paused
-interval. Managed writers such as CPA Manager Plus and Grafana remain
-paused until upload finishes; revision-named no-mistakes user daemons are
+keys, configurations and attachments are copied into staging during the same
+paused interval. Managed writers such as CPA Manager Plus and Grafana are
+stopped only for that interval; revision-named no-mistakes user daemons are
 discovered dynamically. no-mistakes also pauses independently
 launched processes holding writable files in its selected state directory.
 
 The writer pause uses Linux process descriptors to preserve process identity.
 An independent transient systemd watchdog is armed before suspension and resumes
 the writers if the backup exits or reaches its interruption deadline. Normal
-cleanup resumes them after upload and before restarting managed services. A writer
+cleanup resumes them after staging and before restarting managed services. A writer
 that cannot be safely paused, or a newly appearing writer, fails the capture.
 An already stopped process remains stopped. Run manual captures from a terminal
 outside the backed-up application so its backend is not an ancestor of the
@@ -756,28 +764,29 @@ after a restore. Runner state directories are linked the same way without a
 freeze, so runners and their jobs never stop. Link trees are removed after upload. Their ctime changes
 each run, so restic rereads, but does not re-upload, Forgejo's files. PostgreSQL remains online; databases are independent
 consistent captures rather than a simultaneous cluster-wide transaction. Executor uses a clean stop and
-direct file backup to preserve its libSQL data and keys. Tuwunel uses
+staged copy to preserve its libSQL data and keys. Tuwunel uses
 `hardlinkSnapshot` with `stopForSnapshot`: it is stopped only while its RocksDB
 and media trees are hard-linked, then restarted before upload, so Matrix clients
 see a restart-length gap instead of an outage for the whole upload. Freezing is
 unsafe there because RocksDB buffers WAL writes in memory and appends to the
 linked WAL and MANIFEST after thaw; a clean restart writes new files instead.
-Soft Serve, Syncthing and the registry use bounded stopped captures. CLIProxyAPI reads
+Soft Serve, Syncthing and the registry are each stopped only while their state is
+copied into staging. CLIProxyAPI reads
 request-exchange files and mutable state online, accepting incomplete temporary
 parts and credential-rotation races.
 Node-RED pauses both its service and, when configured, its git-sync service so
-both writers are stopped during the direct file backup.
+both writers are stopped while its state is copied.
 VictoriaMetrics uses its native snapshot and recorded symlink-target mappings.
 
 Home snapshots include `/home/lotus` directly, with only native database
-artifacts replacing live database files. Both scopes include selected home
+artifacts and the staged state of paused applications replacing their live files. Both scopes include selected home
 application captures. Restic snapshot paths are:
 
-- Original absolute source paths for ordinary home and service files.
+- Original absolute source paths for home files and services read while online.
 - Resolved root paths for selected symlinks, including private StateDirectories.
-- `/var/lib/machine-backups/staging/SCOPE/tree/...` for native SQLite files and
-  `hardlinkSnapshot` trees (Forgejo and its runners), with their original
-  absolute path below `tree`.
+- `/var/lib/machine-backups/staging/SCOPE/tree/...` for native SQLite files,
+  `hardlinkSnapshot` trees (Forgejo and its runners) and the copied state of
+  paused services, with their original absolute path below `tree`.
 - `.../databases/postgresql/globals.sql` and indexed `database-000.dump` archives.
   The manifest maps each archive to its database name, owner, locale and extensions.
 - VictoriaMetrics' native snapshot directory and its referenced snapshot targets.
@@ -858,8 +867,9 @@ application checks and coverage gaps. Repeat quarterly.
    selectively; let the rebuilt configuration regenerate SSH configuration
    symlinks instead of retaining links into the old Nix store. Reinstall NixOS with the recovered
    machine configuration and reviewed hardware/disk settings.
-4. Keep applications stopped while restoring their state. Restore ordinary home
-   and service files from their original snapshot paths. Overlay native SQLite
+4. Keep applications stopped while restoring their state. Restore home files
+   and services read online from their original snapshot paths, and services
+   staged while paused from `tree`. Overlay native SQLite
    artifacts from `tree` onto their recorded database paths, omitting old journals.
    Use each version-2 manifest entry's `snapshotPath` to locate its restored files
    and its `path`/`resolvedSource` to identify their production destinations.
@@ -912,7 +922,8 @@ application checks and coverage gaps. Repeat quarterly.
 - Demonstrate consistent capture and reliable service restart within the
   configured interruption budget, including failure/timeout paths and forced
   backup-job termination. Benchmark first uploads separately from recurring
-  incremental backups, and verify there is no bulk file copy in local staging.
+  incremental backups, and verify staging copies only the state of paused
+  services and removes it after upload.
 - Verify `.direnv` exclusion at arbitrary depth and preservation of all AI
   exchange families, even under `logs` and with `.log` extensions. The diagnostic
   exclusions must not match request exchanges.

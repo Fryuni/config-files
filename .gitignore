@@ -7,3 +7,4 @@ hostsecured
 /.pi/agent-sessions
 .puppeteerrc.cjs
 *.log
+__pycache__/

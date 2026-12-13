@@ -119,9 +119,14 @@ class Runner:
             stopped.set()
             thread.join()
 
-    def stream_backup(self, arguments, deadline=None):
+    def stream_backup(self, arguments):
         environment = dict(self.env, RESTIC_PROGRESS_FPS="0.2")
         summary, errors = "", ""
+        # Nothing is paused during upload, so its length is unbounded; only a
+        # restic that stops advancing is killed, before it holds the local
+        # operation lock against every later backup, archive and maintenance run.
+        stall_limit = self.config.get("uploadStallSeconds", 900)
+        counters, advanced = None, time.monotonic()
         with subprocess.Popen(self.base + list(arguments), env=environment,
                               stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                               start_new_session=True) as process:
@@ -130,7 +135,7 @@ class Runner:
                 for pipe in buffers:
                     selector.register(pipe, selectors.EVENT_READ)
                 def consume(pipe, line):
-                    nonlocal summary, errors
+                    nonlocal summary, errors, counters, advanced
                     text = line.decode(errors="replace")
                     if pipe is process.stderr:
                         errors = (errors + text + "\n")[-16384:]
@@ -143,6 +148,10 @@ class Runner:
                     if event.get("message_type") == "summary":
                         summary = text + "\n"
                     elif event.get("message_type") == "status":
+                        # Restic repeats its status on a timer even while stalled.
+                        current = [event.get(key) for key in ("files_done", "bytes_done", "total_files", "total_bytes")]
+                        if current != counters:
+                            counters, advanced = current, time.monotonic()
                         self.progress(
                             "Uploading: %.1f%%; %d/%d files; %.1f/%.1f MiB; %d errors" % (
                                 event.get("percent_done", 0) * 100,
@@ -153,9 +162,10 @@ class Runner:
                             ))
                 try:
                     while selector.get_map():
-                        if deadline is not None and time.monotonic() >= deadline:
-                            raise Failure("Service interruption limit expired during backup")
-                        wait = max(0, deadline - time.monotonic()) if deadline is not None else None
+                        wait = advanced + stall_limit - time.monotonic()
+                        if wait <= 0:
+                            # Retried like lock contention, which is equally silent while restic waits.
+                            raise Failure("Upload made no progress for %d seconds" % stall_limit, transient=True)
                         for key, _ in selector.select(timeout=wait):
                             pipe = key.fileobj
                             chunk = os.read(pipe.fileno(), 65536)
@@ -168,7 +178,7 @@ class Runner:
                             while b"\n" in buffers[pipe]:
                                 line, buffers[pipe] = buffers[pipe].split(b"\n", 1)
                                 consume(pipe, line)
-                    process.wait(timeout=max(0, deadline - time.monotonic()) if deadline is not None else None)
+                    process.wait()
                 except BaseException:
                     try:
                         os.killpg(process.pid, signal.SIGKILL)
@@ -290,9 +300,9 @@ class Runner:
                 print("Gotify unavailable; notification queued", file=sys.stderr)
         self.update(deliver)
 
-    def restic(self, *arguments, check=True, stream=False, deadline=None):
+    def restic(self, *arguments, check=True, stream=False):
         self.credentials()
-        result = (self.stream_backup(arguments, deadline=deadline) if stream else
+        result = (self.stream_backup(arguments) if stream else
                   subprocess.run(self.base + list(arguments), env=self.env,
                                  capture_output=True, text=True))
         if check:
@@ -432,7 +442,7 @@ class Runner:
         sources.chmod(0o600)
         arguments.extend(["--files-from-raw", str(sources)])
         with self.phase("%s: scanning and uploading backup" % scope):
-            return self.restic(*arguments, stream=True, deadline=selection.deadline if selection else None)
+            return self.restic(*arguments, stream=True)
 
     def snapshots(self, complete=False):
         tags = "machine-backup,complete" if complete else "machine-backup"

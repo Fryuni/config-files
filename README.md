@@ -36,13 +36,13 @@ Each service module registers its own state directories,
 capture method, and exclusions; the backup module aggregates NixOS and Home Manager
 registrations. A separate systemd recovery service restarts paused services if a
 backup job is killed. Restic reads registered files directly using literal file
-lists and scoped exclusions; staging holds only native database exports and
-recovery artifacts. CLIProxyAPI and T3 Code remain online, with consistent SQLite
+lists and scoped exclusions; staging holds native database exports, recovery
+artifacts and, until upload ends, the state of services that had to be paused. CLIProxyAPI and T3 Code remain online, with consistent SQLite
 exports for T3 and accepted live-file races for associated state and request
 exchanges. Forgejo and its runners also stay online: Forgejo is frozen for the
 seconds needed to export a database snapshot and hard-link its tree into staging,
-then Git pushes and CI continue while the dump and upload read that instant. Other writers requiring pauses remain paused through upload, with a
-configurable one-hour interruption limit. A daily job on `loem` moves AI exchanges
+then Git pushes and CI continue while the dump and upload read that instant. Other writers requiring pauses are stopped one at a time, only while their own state is
+copied into staging, and run again before upload; each pause has a configurable one-hour limit. A daily job on `loem` moves AI exchanges
 settled for two days into the permanent corpus archive: retention-exempt restore
 points in the same repository. Each file is deleted locally only after the new
 restore point records it, and scheduled runs wait for an operator-run first

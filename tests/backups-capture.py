@@ -31,7 +31,7 @@ prepare_selection = capture.prepare
 
 
 def prepare_fixture(scope_config, staging, **kwargs):
-    """Read the real selection into a disposable restore while writers pause.
+    """Read the real selection into a disposable restore, as the upload would.
 
     rsync is only this fixture's fast file consumer. CLI tests separately
     exercise restic's file-list and exclusion semantics against real repos.
@@ -55,7 +55,7 @@ def prepare_fixture(scope_config, staging, **kwargs):
                 args += [str(source) + "/", str(destination) + "/"]
             else:
                 args += [str(source), str(destination)]
-            capture._run(args, timeout=capture._remaining(selection.deadline) if selection.deadline is not None else None)
+            capture._run(args)
     return prepare_selection(scope_config, pathlib.Path(staging), consume=consume, **kwargs)
 
 
@@ -245,6 +245,33 @@ if action in ('stop', 'freeze') and os.environ.get('CAPTURE_TEST_SIGNAL'):
                                         "units": [{"name": name} for name in expected]}]}, self.staging)
         self.assertEqual(self.copied(flows).read_text(), "settled exchange\n")
         self.assertEqual(json.loads(self.service_state.read_text()), expected)
+
+    def test_each_service_is_stopped_only_while_its_own_state_is_staged(self):
+        first, second = self.source / "first", self.source / "second"
+        for directory in (first, second):
+            directory.mkdir()
+            (directory / "state").write_text("state of " + directory.name)
+        expected = {"first.service": True, "second.service": True}
+        self.fake_services(expected)
+        real_rsync = shutil.which("rsync")
+        observations = self.root / "service-observations.jsonl"
+        wrapper = self.root / "bin/rsync"
+        wrapper.write_text("#!" + sys.executable + "\n" +
+                           "import os, subprocess, sys\n" +
+                           "with open(" + repr(str(observations)) + ", 'a') as log: log.write(open(os.environ['CAPTURE_TEST_UNITS']).read() + '\\n')\n" +
+                           "subprocess.run([" + repr(real_rsync) + "] + sys.argv[1:], check=True)\n")
+        wrapper.chmod(0o755)
+        selection = capture.prepare({"captures": [{"name": name, "kind": "files", "paths": [str(self.source / name)], "units": [{"name": name + ".service"}]}
+                                                  for name in ("first", "second")]}, self.staging)
+        first_copy, second_copy, *uploads = map(json.loads, observations.read_text().splitlines())
+        self.assertEqual(first_copy, {"first.service": False, "second.service": True})
+        self.assertEqual(second_copy, {"first.service": True, "second.service": False}, "the first service must resume before the second is stopped")
+        self.assertTrue(uploads)
+        self.assertEqual(uploads, [expected] * len(uploads), "every service must be running during upload")
+        # A selected parent directory (the home scope) must not also upload the running service's live files.
+        self.assertIn(capture.escape_pattern(str(first)), selection.excludes)
+        for directory in (first, second):
+            self.assertEqual(self.copied(directory / "state").read_text(), "state of " + directory.name)
 
     def test_one_failed_restart_does_not_leave_other_services_stopped(self):
         (self.source / "database").write_text("recoverable state")
@@ -456,7 +483,7 @@ while True:
         os.killpg(child.pid, signal.SIGKILL)
         child.wait(timeout=5)
         self.await_service_states(expected)
-        self.assertNotIn("completedAt", json.loads((self.staging / "capture-manifest.json").read_text()))
+        self.assertFalse((self.staging / "capture-manifest.json").exists())
         (self.root / "bin/rsync").unlink()
         capture.prepare({"captures": [{"name": "managed", "kind": "files", "paths": [str(self.source)],
                                         "units": [{"name": name} for name in expected]}]}, self.staging)
@@ -476,7 +503,7 @@ while True:
         os.killpg(child.pid, signal.SIGKILL)
         child.wait(timeout=5)
         self.await_service_states(expected)
-        self.assertNotIn("completedAt", json.loads((self.staging / "capture-manifest.json").read_text()))
+        self.assertFalse((self.staging / "capture-manifest.json").exists())
 
     def test_failed_service_guardian_launch_cannot_stop_managed_units(self):
         (self.source / "state").write_text("recoverable service data")
@@ -538,7 +565,7 @@ while True:
         calls = [json.loads(line) for line in self.service_calls.read_text().splitlines()]
         self.assertEqual([entry for entry in calls if entry["action"] == "start"],
                          [{"action": "start", "name": "managed.service"}])
-        self.assertNotIn("completedAt", json.loads((self.staging / "capture-manifest.json").read_text()))
+        self.assertFalse((self.staging / "capture-manifest.json").exists())
 
     def test_service_guardian_recovers_when_capture_is_descheduled_past_its_deadline(self):
         (self.source / "state").write_text("recoverable service data")
@@ -659,7 +686,7 @@ signal.pidfd_send_signal = delayed_signal
         child.kill()
         child.wait(timeout=5)
         self.await_resumed(writer)
-        self.assertNotIn("completedAt", json.loads((self.staging / "capture-manifest.json").read_text()))
+        self.assertFalse((self.staging / "capture-manifest.json").exists())
 
     @isolated_writers
     def test_capture_preserves_a_writer_already_stopped_by_its_owner(self):
@@ -807,7 +834,9 @@ signal.pidfd_send_signal = delayed_signal
                            "subprocess.run([" + repr(real_rsync) + "] + sys.argv[1:], check=True)\n")
         wrapper.chmod(0o755)
         capture.prepare({"captures": [{"name": "independent", "kind": "sqlite", "paths": [str(self.source)], "pauseOpenWriters": True, "writerUid": os.getuid()}]}, self.staging)
-        self.assertEqual(observations.read_text().splitlines()[-1], "T")
+        states = observations.read_text().splitlines()
+        self.assertEqual(states[0], "T", "the writer must be suspended while its state is staged")
+        self.assertNotIn(states[-1], ("T", "t"), "the writer must be resumed before upload")
         self.assertIsNone(writer.poll())
         self.assertNotIn(pathlib.Path(f"/proc/{writer.pid}/stat").read_text().rsplit(")", 1)[1].split()[0], ("T", "t"))
         with closing(sqlite3.connect(self.copied(self.source / "independent.sqlite"))) as restored:
@@ -834,6 +863,56 @@ signal.pidfd_send_signal = delayed_signal
         self.assertFalse(self.copied(self.source / "history.sqlite-wal").exists())
         self.assertFalse(self.copied(self.source / "history.sqlite-shm").exists())
         self.assertTrue((self.source / "history.sqlite-wal").exists())
+
+    def test_sqlite_capture_neither_restarts_on_wal_commits_nor_locks_out_rollback_journal_writers(self):
+        real_connect = sqlite3.connect
+        # WAL: the pinned snapshot excludes the commit. Rollback journal: the writer is not locked out, so the copy restarts and includes it.
+        for mode, staged_marker in (("wal", []), ("delete", [(1,)])):
+            with self.subTest(journal_mode=mode):
+                database = self.source / (mode + ".sqlite")
+                with closing(real_connect(database)) as setup, setup:
+                    setup.execute("PRAGMA journal_mode=" + mode)
+                    setup.execute("CREATE TABLE marker (value)")
+                    setup.execute("CREATE TABLE events (payload BLOB)")
+                    # Larger than one 1024-page backup step, so the commit lands between steps.
+                    setup.executemany("INSERT INTO events VALUES (zeroblob(4000))", [()] * 3000)
+                remaining_at_commit = []
+
+                class CommitDuringCopy(sqlite3.Connection):
+                    def backup(self, target, *, progress, **options):
+                        def commit_once(status, remaining, total):
+                            if not remaining_at_commit:
+                                with closing(real_connect(database, timeout=0)) as writer, writer:
+                                    writer.execute("INSERT INTO marker VALUES (1)")
+                                remaining_at_commit.append(remaining)
+                            return progress(status, remaining, total)
+                        return super().backup(target, progress=commit_once, **options)
+
+                sqlite3.connect = lambda *args, **options: real_connect(*args, factory=CommitDuringCopy, **options)
+                try:
+                    capture._sqlite_backup(database, self.staging, deadline=time.monotonic() + 5)
+                finally:
+                    sqlite3.connect = real_connect
+                self.assertGreater(remaining_at_commit[0], 0, "the writer must commit while pages remain to copy")
+                with closing(real_connect(capture._destination(database, self.staging))) as restored:
+                    self.assertEqual(restored.execute("SELECT value FROM marker").fetchall(), staged_marker)
+
+    def test_paused_sqlite_capture_stages_only_the_native_copy_of_a_database_named_with_wildcards(self):
+        database = self.source / "st[a]te.sqlite"
+        writer = sqlite3.connect(database)
+        self.addCleanup(writer.close)
+        writer.execute("PRAGMA journal_mode=WAL")
+        writer.execute("PRAGMA wal_autocheckpoint=0")
+        writer.execute("CREATE TABLE state (value TEXT)")
+        writer.execute("INSERT INTO state VALUES ('committed')")
+        writer.commit()
+        self.fake_services({"app.service": True})
+        capture.prepare({"captures": [{"name": "app", "kind": "sqlite", "paths": [str(self.source)], "units": [{"name": "app.service"}]}]}, self.staging)
+        self.assertTrue(pathlib.Path(str(database) + "-wal").exists())
+        # Checked before opening the restored database, which would itself remove a stray journal.
+        self.assertFalse(self.copied(pathlib.Path(str(database) + "-wal")).exists(), "the live journal must not be copied beside the native artifact")
+        with closing(sqlite3.connect(self.copied(database))) as restored:
+            self.assertEqual(restored.execute("SELECT value FROM state").fetchall(), [("committed",)])
 
     @unittest.skipUnless(shutil.which("initdb") and shutil.which("pg_dump"), "PostgreSQL test tools not installed")
     def test_all_postgres_databases_and_cluster_roles_can_be_restored(self):

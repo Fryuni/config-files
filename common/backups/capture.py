@@ -1,8 +1,9 @@
 """Select service files and prepare native database artifacts for restic.
 
-``prepare`` runs its consumer while managed services and open writers are
-paused, or over trees hard-linked into staging; ``restore_victoria``
-reconstructs native snapshots in an isolated restore. System commands use PATH supplied by the NixOS backup unit. Staging
+``prepare`` pauses each capture's services and open writers only while that
+capture's own state is staged, then runs its consumer over the staged and live
+selections with everything running again; ``restore_victoria`` reconstructs
+native snapshots in an isolated restore. System commands use PATH supplied by the NixOS backup unit. Staging
 must be root-owned and private.
 """
 from __future__ import annotations
@@ -37,31 +38,12 @@ class Selection:
         self.staging = staging
         self.paths = []
         self.excludes = [".direnv"]
-        self.deadlines = []
-        self.paused_units = set()
+        # Removes staged trees once the consumer has read them.
         self.stack = ExitStack()
         self.result = None
 
-    @property
-    def deadline(self):
-        return min(self.deadlines, default=None)
-
-    def pause(self, entry, timeout_seconds):
-        if entry.get("units") or entry.get("discoverUnits") or entry.get("pauseOpenWriters"):
-            units = []
-            for unit in _capture_units(entry):
-                identity = (unit.get("type", "system"), unit.get("user"), unit["name"])
-                if identity not in self.paused_units:
-                    self.paused_units.add(identity)
-                    units.append(unit)
-            if not units and not entry.get("pauseOpenWriters"):
-                return []
-            deadline = self.stack.enter_context(_paused(units, timeout_seconds, self.staging))
-            self.deadlines.append(deadline)
-            return self.stack.enter_context(_suspended_writers(entry, self.staging, deadline))
-        return []
-
-    def select(self, source, excludes=(), link=False):
+    def select(self, source, excludes=(), link=False, copy_until=None, skip=()):
+        """Select a source: read live, hard-linked, or copied before ``copy_until``."""
         resolved = source.resolve()
         if self.staging.resolve().is_relative_to(resolved):
             raise CaptureError(f"Source must not contain the staging directory: {source}")
@@ -69,10 +51,14 @@ class Selection:
         # root of private StateDirectories, while retaining its logical name in
         # the recovery manifest. Internal symlinks remain ordinary symlinks.
         root = resolved if source.is_symlink() else source
-        if link:
+        if link or copy_until is not None:
             root = _destination(source, self.staging)
             self.stack.callback(_remove, root)
-            if resolved.is_dir():
+            # The staged tree replaces the live one, even where a parent directory is selected.
+            self.excludes += [escape_pattern(str(source)), escape_pattern(str(resolved))]
+            if not link:
+                _copy(resolved, root, [path.relative_to(source) for path in skip], copy_until)
+            elif resolved.is_dir():
                 _link_tree(resolved, root)
             else:
                 os.link(resolved, root)
@@ -136,6 +122,17 @@ def _link_tree(source, destination, git=False):
     except FileNotFoundError:
         return True
     return vanished
+
+
+def _copy(source, destination, skip, deadline):
+    """Copy paused state into staging, so its writer resumes before upload."""
+    # shortcut: copies restic-excluded files too; translate the capture's excludes if one grows large.
+    args = ["rsync", "-aHAX", "--numeric-ids"]
+    for path in skip:
+        pattern = "/" + str(path)
+        # rsync reads a backslash as an escape only in patterns containing wildcards.
+        args.append("--exclude=" + (escape_pattern(pattern) if set(pattern) & set("*?[") else pattern))
+    _run([*args, str(source) + ("/" if source.is_dir() else ""), str(destination)], timeout=_remaining(deadline))
 
 
 def escape_pattern(path):
@@ -219,9 +216,9 @@ def _trim_staging(scope_config, staging):
     if tree.exists():
         if tree.is_symlink():
             raise CaptureError("Staging tree must not be a symlink")
-        # Remove legacy bulk copies and interrupted link trees before preparing
-        # any new artifacts. Only native SQLite backup files and hard-link
-        # trees removed after upload may repopulate this tree.
+        # Remove interrupted copies and link trees before preparing any new
+        # artifacts. Only native SQLite backup files, and the copies and
+        # hard-link trees removed after upload, may repopulate this tree.
         _remove(tree)
     for group, allowed in (("databases", {entry["name"] for entry in scope_config.get("captures", []) if entry["kind"] == "postgres"}), ("recovery", {entry["name"] for entry in scope_config.get("captures", []) if entry["kind"] == "nix"})):
         directory = staging / group
@@ -472,6 +469,22 @@ def _recover_service_lease(plan_path):
             os.close(parent_handle)
 
 
+@contextmanager
+def _interrupted(entry, staging, timeout_seconds):
+    """Pause one capture's units and open writers while its own state is staged.
+
+    Yields the interval's deadline and its suspended writers; the deadline is
+    None for a capture declaring nothing to pause. Leaving the block resumes
+    writers, then restarts units, before the next capture and the upload begin.
+    """
+    if not (entry.get("units") or entry.get("discoverUnits") or entry.get("pauseOpenWriters")):
+        yield None, []
+        return
+    with _paused(_capture_units(entry), timeout_seconds, staging) as deadline:
+        with _suspended_writers(entry, staging, deadline) as writers:
+            yield deadline, writers
+
+
 def _snapshot_paused(entry, staging, timeout_seconds):
     # Writers that buffer data in memory or append to linked files (RocksDB's WAL
     # and MANIFEST) need a clean stop; a restart then only writes new files.
@@ -484,10 +497,9 @@ def _files(entry, selection, timeout_seconds):
     sources = _paths(entry)
     if entry.get("hardlinkSnapshot"):
         with _snapshot_paused(entry, selection.staging, timeout_seconds):
-            return [selection.select(source, entry.get("excludes", []), True) for source in _paths(entry)]
-    if sources:
-        selection.pause(entry, timeout_seconds)
-    return [selection.select(source, entry.get("excludes", [])) for source in _paths(entry)]
+            return [selection.select(source, entry.get("excludes", []), True) for source in sources]
+    with _interrupted(entry if sources else {}, selection.staging, timeout_seconds) as (deadline, writers):
+        return [selection.select(source, entry.get("excludes", []), copy_until=deadline) for source in sources]
 
 
 
@@ -528,7 +540,15 @@ def _sqlite_backup(database, staging, *, deadline=None):
         with closing(sqlite3.connect(database.as_uri() + "?mode=ro", uri=True, timeout=min(10.0, _remaining(deadline)))) as source_db, closing(sqlite3.connect(temporary, timeout=min(10.0, _remaining(deadline)))) as target_db:
             source_db.set_progress_handler(lambda: int(time.monotonic() >= deadline), 1000)
             target_db.set_progress_handler(lambda: int(time.monotonic() >= deadline), 1000)
+            # Pin one read snapshot: otherwise every commit by a live writer restarts
+            # the copy from page 0, and a busy database never finishes. Only WAL
+            # readers block no writer; a rollback journal keeps restarting instead.
+            if source_db.execute("PRAGMA journal_mode").fetchone()[0] == "wal":
+                source_db.execute("BEGIN")
+                source_db.execute("SELECT count(*) FROM sqlite_schema").fetchone()
             source_db.backup(target_db, pages=1024, progress=progress, sleep=0.1)
+            # Verifying the copy must not hold back the source's WAL checkpoints.
+            source_db.rollback()
             target_db.execute("PRAGMA journal_mode=DELETE")
             if target_db.execute("PRAGMA quick_check").fetchall() != [("ok",)]:
                 raise CaptureError(f"SQLite capture failed integrity verification: {database}")
@@ -816,27 +836,29 @@ def _suspended_writers(entry, staging, deadline):
 
 def _sqlite(entry, selection, timeout_seconds):
     sources = _paths(entry)
-    writers = selection.pause(entry, timeout_seconds) if sources else []
     details, databases = [], []
-    for source in _paths(entry):
-        captured = _sqlite_files(source, deadline=selection.deadline)
-        for database in captured:
-            metadata = _sqlite_backup(database, selection.staging, deadline=selection.deadline)
-            destination = _destination(database, selection.staging)
-            selection.paths.append(selection.staging / "tree")
-            metadata["snapshotPath"] = str(destination)
-            databases.append(metadata)
-            # The native artifact replaces the live DB and all journal files.
-            for suffix in ("", "-wal", "-shm", "-journal"):
-                selection.excludes.append(escape_pattern(str(database) + suffix))
-                selection.excludes.append(escape_pattern(str(database.resolve()) + suffix))
-        if source not in captured:
-            details.append(selection.select(source, entry.get("excludes", [])))
-        else:
-            metadata = source.stat()
-            details.append({"path": str(source), "resolvedSource": str(source.resolve()),
-                            "snapshotPath": str(_destination(source, selection.staging)),
-                            "uid": metadata.st_uid, "gid": metadata.st_gid, "mode": stat.S_IMODE(metadata.st_mode)})
+    with _interrupted(entry if sources else {}, selection.staging, timeout_seconds) as (deadline, writers):
+        for source in sources:
+            captured = _sqlite_files(source, deadline=deadline)
+            replaced = []
+            for database in captured:
+                metadata = _sqlite_backup(database, selection.staging, deadline=deadline)
+                destination = _destination(database, selection.staging)
+                selection.paths.append(selection.staging / "tree")
+                metadata["snapshotPath"] = str(destination)
+                databases.append(metadata)
+                # The native artifact replaces the live DB and all journal files.
+                for suffix in ("", "-wal", "-shm", "-journal"):
+                    replaced.append(Path(str(database) + suffix))
+                    selection.excludes.append(escape_pattern(str(database) + suffix))
+                    selection.excludes.append(escape_pattern(str(database.resolve()) + suffix))
+            if source not in captured:
+                details.append(selection.select(source, entry.get("excludes", []), copy_until=deadline, skip=replaced))
+            else:
+                metadata = source.stat()
+                details.append({"path": str(source), "resolvedSource": str(source.resolve()),
+                                "snapshotPath": str(_destination(source, selection.staging)),
+                                "uid": metadata.st_uid, "gid": metadata.st_gid, "mode": stat.S_IMODE(metadata.st_mode)})
     return {"paths": details, "databases": databases, "pausedOpenWriters": writers}
 
 
@@ -921,16 +943,16 @@ def _postgres(entry, selection, timeout_seconds):
                     file_details.extend(selection.select(source, coordinated.get("excludes", []), True) for source in _paths(coordinated))
                 _postgres_dump(entry, name, dump_path, snapshot=snapshot)
         else:
-            selection.pause(coordinated, timeout_seconds)
-            _postgres_dump(entry, name, dump_path, timeout=_remaining(selection.deadline) if selection.deadline is not None else None)
-            file_details.extend(selection.select(source, coordinated.get("excludes", [])) for source in _paths(coordinated))
+            with _interrupted(coordinated, selection.staging, timeout_seconds) as (deadline, writers):
+                _postgres_dump(entry, name, dump_path, timeout=_remaining(deadline) if deadline is not None else None)
+                file_details.extend(selection.select(source, coordinated.get("excludes", []), copy_until=deadline) for source in _paths(coordinated))
         captured_names.add(name)
     for index, database in enumerate(databases):
         name = database["name"]
         dump_path = destination / f"database-{index:03d}.dump"
         if name not in captured_names:
-            _postgres_dump(entry, name, dump_path, timeout=_remaining(selection.deadline) if selection.deadline is not None else None)
-        extensions = _postgres_query(entry, "SELECT coalesce(json_agg(row_to_json(e)), '[]'::json) FROM (SELECT extname AS name, extversion AS version FROM pg_extension ORDER BY extname) e", name, timeout=_remaining(selection.deadline) if selection.deadline is not None else None)
+            _postgres_dump(entry, name, dump_path)
+        extensions = _postgres_query(entry, "SELECT coalesce(json_agg(row_to_json(e)), '[]'::json) FROM (SELECT extname AS name, extversion AS version FROM pg_extension ORDER BY extname) e", name)
         database_details.append({**database, "dump": str(dump_path.relative_to(staging)), "extensions": extensions})
     valid = {Path(database["dump"]).name for database in database_details} | {"globals.sql"}
     for stale in destination.iterdir():
@@ -1069,7 +1091,7 @@ def _terminated(signum, frame):
 
 
 def prepare(scope_config: dict, staging: Path, *, timeout_seconds: int = 3600, progress=None, consume=None):
-    """Run a file consumer inside the consistency interval; return its selection."""
+    """Stage every capture, then run a file consumer over the selection; return it."""
     staging = Path(staging)
     staging.mkdir(mode=0o700, parents=True, exist_ok=True)
     staging.chmod(0o700)
@@ -1111,8 +1133,6 @@ def prepare(scope_config: dict, staging: Path, *, timeout_seconds: int = 3600, p
             selection.paths.append(manifest_path)
             if consume:
                 selection.result = consume(selection)
-            if selection.deadline is not None:
-                _remaining(selection.deadline)
         return selection
     except (OSError, ValueError, subprocess.SubprocessError) as error:
         raise CaptureError(f"Local capture failed: {error}") from error

@@ -94,7 +94,7 @@
   runner = pkgs.writeShellApplication {
     name = "machine-backup";
     runtimeInputs = with pkgs;
-      [python3 restic openssh util-linux coreutils nix systemd]
+      [python3 restic rsync openssh util-linux coreutils nix systemd]
       ++ cfg.extraPackages
       ++ (homeDeclarations.extraPackages or []);
     text = ''
@@ -218,7 +218,7 @@ in {
       interruptionTimeoutSeconds = lib.mkOption {
         type = lib.types.ints.positive;
         default = 3600;
-        description = "Maximum service/writer interruption while preparing native artifacts and uploading selected files; includes time reserved for recovery.";
+        description = "Maximum interruption of one capture's services and writers while its state is staged; includes time reserved for recovery.";
       };
       peerHost = lib.mkOption {
         type = lib.types.nullOr lib.types.str;

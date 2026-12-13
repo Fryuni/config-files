@@ -59,8 +59,9 @@ Important composition rules:
   that leave the machine permanently through `services.machineBackups.archives`,
   such as CLIProxyAPI's corpus archive. `loem` owns
   shared repository maintenance. Restic reads selected files directly; staging
-  holds native database exports and recovery artifacts. Application writers pause
-  through upload, with a configurable one-hour limit; transient systemd watchdogs
+  holds native database exports, recovery artifacts and the copied state of paused
+  applications. Each application's writers pause only while its own state is staged,
+  with a configurable one-hour limit; transient systemd watchdogs
   resume them if the backup exits or reaches its interruption deadline.
 - The workstation path and server path are separate: `nixos/` is the shared
   workstation/system baseline, while `servers/common.nix` is the shared server baseline.

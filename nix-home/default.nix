@@ -33,20 +33,9 @@
     directories = lib.mkIf config.services.syncthing.enable [
       {
         name = "syncthing";
-        paths = ["${config.xdg.stateHome}/syncthing"];
-        optional = true;
-        scopes = ["home" "services"];
-        units = [
-          {
-            name = "syncthing.service";
-            type = "user";
-          }
-        ];
-      }
-      {
-        # Home Manager also supports Syncthing's pre-XDG-state location.
-        name = "syncthing-legacy-config";
-        paths = ["${config.xdg.configHome}/syncthing"];
+        # Home Manager also supports Syncthing's pre-XDG-state location; one
+        # capture stages both under a single stop of the service.
+        paths = ["${config.xdg.stateHome}/syncthing" "${config.xdg.configHome}/syncthing"];
         optional = true;
         scopes = ["home" "services"];
         units = [
