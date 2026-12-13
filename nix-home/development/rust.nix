@@ -25,6 +25,7 @@
       # rc.cargo-docs
       cargo-edit
       cargo-watch
+      cargo-nextest
       # rc.cargo-sort
       # rc.cargo-public-api
       # rc.cargo-semver-checks
