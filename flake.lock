@@ -782,11 +782,11 @@
         "systems": "systems_3"
       },
       "locked": {
-        "lastModified": 1796786835,
-        "narHash": "sha256-TocKOyHpH76rSioqS9H9b83Q9s6JA2GPMDHG0T3ahJc=",
+        "lastModified": 1797135884,
+        "narHash": "sha256-1uBpViG9UTdiZCLPLvFb3s5slGNMhOY6XZ5G431Adow=",
         "ref": "main",
-        "rev": "f32cb8c81afe401cdd9cdfba29578434bb4b96c0",
-        "revCount": 26347,
+        "rev": "b8a67f2835ec369c8a9eef385cc26933c48e1676",
+        "revCount": 26784,
         "type": "git",
         "url": "https://git.fryuni.dev/Fryuni/llm-agents.nix"
       },
@@ -1256,11 +1256,11 @@
     },
     "nixpkgs_9": {
       "locked": {
-        "lastModified": 1796122893,
-        "narHash": "sha256-yWdn0ZJynCd2MH6Phnh4CBRNBgvkEQt07eGAvPh0yQ8=",
+        "lastModified": 1796459985,
+        "narHash": "sha256-AZFmkgxVzf8pAhn1IBXYyU2NJbHI5o0zg+6ptEIfHbA=",
         "owner": "NixOS",
         "repo": "nixpkgs",
-        "rev": "0239e8531fa85b5e6c75eb4bac462c20a9aae230",
+        "rev": "81aaf405385a4a2b475fa9983647adf5e057f87b",
         "type": "github"
       },
       "original": {
