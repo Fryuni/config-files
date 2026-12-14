@@ -72,11 +72,14 @@
     };
   };
 
+  # Upstream tags hours before publishing the release; until then the tag is
+  # in the ATOM feed but the AppImage 404s, so follow published releases only.
   openwhispr = {
     package = ./packages/openwhispr.nix;
     update = {
       kind = "nix-update";
       args = [
+        "--use-github-releases"
         "--url"
         "https://github.com/OpenWhispr/openwhispr"
         "--version-regex"
