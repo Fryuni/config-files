@@ -204,6 +204,334 @@
       xdotool mousemove --sync --window "$window" "$((WIDTH / 2))" "$((HEIGHT / 2))"
     '';
   };
+  screenRecordActive = pkgs.writeShellApplication {
+    name = "screen-record-active";
+    runtimeInputs = [
+      pkgs.coreutils
+      pkgs.gnugrep
+    ];
+    text = ''
+      [[ -n "''${XDG_RUNTIME_DIR:-}" ]] || exit 1
+      pid_file="$XDG_RUNTIME_DIR/screen-recorder/pid"
+
+      [[ -f "$pid_file" ]] || exit 1
+
+      pid=""
+      IFS= read -r pid <"$pid_file" || true
+
+      [[ "$pid" =~ ^[0-9]+$ && -r "/proc/$pid/cmdline" ]] &&
+        kill -0 "$pid" 2>/dev/null &&
+        tr '\0' ' ' <"/proc/$pid/cmdline" 2>/dev/null | grep -q 'gpu-screen-recorder'
+    '';
+  };
+  screenRecordStatus = pkgs.writeShellApplication {
+    name = "screen-record-status";
+    runtimeInputs = [pkgs.coreutils];
+    text = ''
+      [[ -n "''${XDG_RUNTIME_DIR:-}" ]] || exit 0
+      started_file="$XDG_RUNTIME_DIR/screen-recorder/started_at"
+
+      if ! ${lib.getExe screenRecordActive}; then
+        exit 0
+      fi
+
+      started_at=""
+      IFS= read -r started_at <"$started_file" 2>/dev/null || true
+
+      if [[ "$started_at" =~ ^[0-9]+$ ]]; then
+        now="$(date +%s)"
+        elapsed=$((now - started_at))
+        ((elapsed < 0)) && elapsed=0
+        if ((elapsed >= 3600)); then
+          printf '● REC %02d:%02d:%02d\n' $((elapsed / 3600)) $(((elapsed % 3600) / 60)) $((elapsed % 60))
+        else
+          printf '● REC %02d:%02d\n' $((elapsed / 60)) $((elapsed % 60))
+        fi
+      else
+        printf '● REC\n'
+      fi
+    '';
+  };
+  screenRecordToggle = pkgs.writeShellApplication {
+    name = "screen-record-toggle";
+    runtimeInputs = [
+      pkgs.coreutils
+      pkgs.copyq
+      pkgs.gnugrep
+      pkgs.gpu-screen-recorder
+      pkgs.libnotify
+      pkgs.slop
+      pkgs.util-linux
+      pkgs.xdg-utils
+    ];
+    text = ''
+      notify() {
+        local urgency="$1"
+        local timeout="$2"
+        local summary="$3"
+        local body="$4"
+        notify-send \
+          -a "Screen Recorder" \
+          -u "$urgency" \
+          -t "$timeout" \
+          -h string:x-dunst-stack-tag:screen-recorder \
+          "$summary" \
+          "$body" || true
+      }
+
+      if [[ -z "''${XDG_RUNTIME_DIR:-}" || ! -d "$XDG_RUNTIME_DIR" ]]; then
+        notify critical 6000 "Screen Recorder unavailable" "XDG_RUNTIME_DIR is not set."
+        exit 1
+      fi
+
+      state_dir="$XDG_RUNTIME_DIR/screen-recorder"
+      pid_file="$state_dir/pid"
+      slop_pid_file="$state_dir/slop.pid"
+      started_file="$state_dir/started_at"
+      output_record="$state_dir/output"
+      log_file="$state_dir/log"
+      lock_file="$state_dir/lock"
+
+      mkdir -p "$state_dir"
+      chmod 700 "$state_dir"
+
+      write_atomic() {
+        local target="$1"
+        local content="$2"
+        local tmp
+        tmp="$(mktemp "$state_dir/.tmp.XXXXXX")"
+        printf '%s\n' "$content" >"$tmp"
+        mv -f "$tmp" "$target"
+      }
+
+      wait_exit() {
+        local target_pid="$1"
+        local ticks="$2"
+        for _ in $(seq 1 "$ticks"); do
+          if ! kill -0 "$target_pid" 2>/dev/null; then
+            return 0
+          fi
+          sleep 0.1
+        done
+        return 1
+      }
+
+      claim_slop_pid() {
+        local expected_pid="$1"
+        local current_pid=""
+        [[ -f "$slop_pid_file" ]] || return 1
+        IFS= read -r current_pid <"$slop_pid_file" || true
+        if [[ "$current_pid" == "$expected_pid" ]]; then
+          rm -f "$slop_pid_file"
+          return 0
+        fi
+        return 1
+      }
+
+      exec 9>"$lock_file"
+      flock 9
+
+      # Stop an active recording.
+      if ${lib.getExe screenRecordActive}; then
+        pid=""
+        output_file=""
+        IFS= read -r pid <"$pid_file" || true
+        IFS= read -r output_file <"$output_record" 2>/dev/null || true
+
+        kill -INT "$pid" 2>/dev/null || true
+
+        stopped_gracefully=0
+        if wait_exit "$pid" 150; then
+          stopped_gracefully=1
+        fi
+
+        stopped="$stopped_gracefully"
+        if ((stopped == 0)); then
+          kill -TERM "$pid" 2>/dev/null || true
+          if wait_exit "$pid" 50; then
+            stopped=1
+          fi
+        fi
+
+        if ((stopped == 0)); then
+          notify critical 6000 "Could not stop recording" "gpu-screen-recorder (PID $pid) is still running."
+          exit 1
+        fi
+
+        rm -f "$pid_file" "$started_file" "$output_record"
+
+        if ((stopped_gracefully == 0)); then
+          notify critical 6000 "Recording interrupted" "Recorder did not exit cleanly after SIGINT; file at ''${output_file:-unknown} may be incomplete."
+          exit 1
+        fi
+
+        if [[ -n "$output_file" && -s "$output_file" ]]; then
+          if copyq copy \
+            text/uri-list "file://''${output_file}"$'\r\n' \
+            x-special/gnome-copied-files "copy"$'\n'"file://''${output_file}" \
+            text/plain "$output_file" >/dev/null 2>&1; then
+            saved_body="$(basename "$output_file") — copied to clipboard (click to open)"
+          else
+            saved_body="$output_file (clipboard copy failed — click to open)"
+          fi
+
+          # Release the lock before waiting for an optional notification click.
+          flock -u 9
+          exec 9>&-
+          (
+            action="$(
+              notify-send \
+                -a "Screen Recorder" \
+                -u normal \
+                -t 6000 \
+                -h string:x-dunst-stack-tag:screen-recorder \
+                -A "default=Open video" \
+                "Recording saved" \
+                "$saved_body" 2>/dev/null || true
+            )"
+            if [[ "$action" == "default" ]]; then
+              exec xdg-open "$output_file" >/dev/null 2>&1
+            fi
+          ) </dev/null >/dev/null 2>&1 &
+          notify_pid=$!
+          disown "$notify_pid"
+        else
+          err_line="$(tail -n 1 "$log_file" 2>/dev/null || true)"
+          notify critical 6000 "Recording failed" "''${err_line:-No video file was saved. See $log_file}"
+        fi
+        exit 0
+      fi
+
+      # Clean up stale recording state while holding the lock.
+      rm -f "$pid_file" "$started_file" "$output_record"
+
+      # Cancel an in-progress region selection if the hotkey is pressed again.
+      if [[ -f "$slop_pid_file" ]]; then
+        slop_pid=""
+        IFS= read -r slop_pid <"$slop_pid_file" || true
+        if [[ "$slop_pid" =~ ^[0-9]+$ && -r "/proc/$slop_pid/cmdline" ]] &&
+          kill -0 "$slop_pid" 2>/dev/null &&
+          tr '\0' ' ' <"/proc/$slop_pid/cmdline" 2>/dev/null | grep -q 'slop'; then
+          kill "$slop_pid" 2>/dev/null || true
+          rm -f "$slop_pid_file"
+          exit 0
+        fi
+        rm -f "$slop_pid_file"
+      fi
+
+      # Select a screen region (or click a window); Esc, right-click, or pressing the hotkey again cancels.
+      # Release the lock while waiting for slop so a second press can cancel it.
+      slop_tmp="$(mktemp "$state_dir/slop.XXXXXX")"
+      slop -q -b 3 -c 1.0,0.18,0.39,0.9 -f '%w %h %x %y' >"$slop_tmp" 2>/dev/null 9>&- &
+      slop_pid=$!
+      write_atomic "$slop_pid_file" "$slop_pid"
+      flock -u 9
+
+      if ! wait "$slop_pid"; then
+        flock 9
+        claim_slop_pid "$slop_pid" || true
+        rm -f "$slop_tmp"
+        exit 0
+      fi
+
+      flock 9
+      if ! claim_slop_pid "$slop_pid"; then
+        rm -f "$slop_tmp"
+        exit 0
+      fi
+
+      w=""
+      h=""
+      x=""
+      y=""
+      read -r w h x y <"$slop_tmp" || true
+      rm -f "$slop_tmp"
+
+      if [[ -z "$w" || -z "$h" || -z "$x" || -z "$y" ]] || ((w < 2 || h < 2)); then
+        exit 0
+      fi
+
+      # Re-check under the lock in case another recording started while selecting.
+      if ${lib.getExe screenRecordActive}; then
+        exit 0
+      fi
+
+      # H.264 with yuv420 requires even width and height.
+      w=$((w - w % 2))
+      h=$((h - h % 2))
+      region="''${w}x''${h}+''${x}+''${y}"
+
+      output_dir="''${XDG_VIDEOS_DIR:-$HOME/Videos}/Recordings"
+      mkdir -p "$output_dir"
+      output_file="$output_dir/recording_$(date +%Y-%m-%d_%H-%M-%S).mp4"
+
+      gsr_pid=""
+      cleanup_unregistered_recorder() {
+        if [[ -n "$gsr_pid" ]]; then
+          local exited=1
+          if kill -0 "$gsr_pid" 2>/dev/null; then
+            exited=0
+            kill -INT "$gsr_pid" 2>/dev/null || true
+            if wait_exit "$gsr_pid" 50; then
+              exited=1
+            else
+              kill -TERM "$gsr_pid" 2>/dev/null || true
+              if wait_exit "$gsr_pid" 50; then
+                exited=1
+              else
+                kill -KILL "$gsr_pid" 2>/dev/null || true
+                if wait_exit "$gsr_pid" 20; then
+                  exited=1
+                fi
+              fi
+            fi
+          fi
+          rm -f "$pid_file" "$started_file" "$output_record"
+          if ((exited == 1)); then
+            wait "$gsr_pid" 2>/dev/null || true
+            notify critical 6000 "Recording failed to start" "Could not persist recorder state in $state_dir."
+          else
+            notify critical 6000 "Recording failed to start" "Could not persist state and gpu-screen-recorder (PID $gsr_pid) did not exit."
+          fi
+        fi
+      }
+      trap cleanup_unregistered_recorder EXIT
+
+      gpu-screen-recorder \
+        -w region \
+        -region "$region" \
+        -f 60 \
+        -k h264 \
+        -ac aac \
+        -pixfmt yuv420 \
+        -cr limited \
+        -q high \
+        -cursor yes \
+        -a "default_output|default_input" \
+        -o "$output_file" \
+        </dev/null >"$log_file" 2>&1 9>&- &
+      gsr_pid=$!
+
+      started_at="$(date +%s)"
+      sleep 0.4
+      if ! kill -0 "$gsr_pid" 2>/dev/null; then
+        trap - EXIT
+        wait "$gsr_pid" 2>/dev/null || true
+        err_line="$(tail -n 1 "$log_file" 2>/dev/null || true)"
+        notify critical 6000 "Recording failed to start" "''${err_line:-See $log_file}"
+        exit 1
+      fi
+
+      # Write metadata before atomically publishing the PID file for Polybar.
+      write_atomic "$started_file" "$started_at"
+      write_atomic "$output_record" "$output_file"
+      write_atomic "$pid_file" "$gsr_pid"
+      trap - EXIT
+      disown "$gsr_pid"
+
+      notify normal 2000 "Recording started" "Press Super+Shift+Print to stop"
+    '';
+  };
 in {
   home.packages = [
     pkgs.autotiling
@@ -212,14 +540,17 @@ in {
     pkgs.dunst
     pkgs.flameshot
     pkgs.i3lock
+    pkgs.libnotify
     pkgs.networkmanagerapplet
     pkgs.pavucontrol
     pkgs.pamixer
     pkgs.playerctl
+    pkgs.slop
     configureDisplays
     selectDisplayProfile
     configureDisplaysDesktop
     selectDisplayProfileDesktop
+    screenRecordToggle
   ];
 
   # Xorg derives 137 DPI from the combined displays; 96 DPI is 100% scale.
@@ -312,6 +643,7 @@ in {
           "Print" = "exec ${flameshot} gui";
           "Shift+Print" = "exec ${flameshot} full -c";
           "${modifier}+Print" = "exec ${flameshot} screen -c";
+          "--release ${modifier}+Shift+Print" = "exec --no-startup-id ${lib.getExe screenRecordToggle}";
           "${modifier}+l" = "exec ${i3lock} -c 252a34";
           "${modifier}+Pause" = "exec --no-startup-id ${findCursor}";
 
@@ -479,7 +811,9 @@ in {
   services.dunst = {
     enable = true;
     settings.global = {
+      dmenu = "${rofi} -dmenu -p dunst";
       frame_color = colors.primary;
+      mouse_left_click = "do_action, close_current";
       separator_color = "frame";
     };
   };
@@ -540,7 +874,7 @@ in {
         font-0 = "JetBrainsMono Nerd Font:style=Regular:size=14;4";
         modules-left = "i3";
         modules-center = "xwindow";
-        modules-right = "pulseaudio wlan battery date";
+        modules-right = "recording pulseaudio wlan battery date";
         tray-position = "right";
         tray-padding = 2;
         enable-ipc = true;
@@ -572,6 +906,17 @@ in {
         format-prefix = "  ";
         format-prefix-foreground = colors.primary;
         label-empty = "NixOS";
+      };
+
+      "module/recording" = {
+        type = "custom/script";
+        interval = 1;
+        exec-if = lib.getExe screenRecordActive;
+        exec = lib.getExe screenRecordStatus;
+        click-left = lib.getExe screenRecordToggle;
+        format-foreground = colors.foreground;
+        format-background = colors.alert;
+        format-padding = 2;
       };
 
       "module/pulseaudio" = {

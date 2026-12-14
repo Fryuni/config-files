@@ -159,6 +159,8 @@
     package = pkgs.appimage-run;
   };
 
+  programs.gpu-screen-recorder.enable = true;
+
   networking.firewall.allowedTCPPorts = [22];
   services.openssh = {
     enable = true;
