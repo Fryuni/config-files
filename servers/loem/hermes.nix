@@ -41,6 +41,21 @@ in {
     # let Caddy be the only reachable entrypoint.
     ports = ["127.0.0.1:${toString webappPort}:${toString webappPort}"];
     volumes = ["${stateDir}:/opt/data"];
+    # Matrix as @claw; MATRIX_PASSWORD and MATRIX_RECOVERY_KEY come from the secret.
+    environment = {
+      MATRIX_HOMESERVER = "https://matrix.lferraz.com";
+      MATRIX_USER_ID = "@claw:lferraz.com";
+      # The homeserver federates, so only the owner may reach the agent.
+      MATRIX_ALLOWED_USERS = "@luiz:lferraz.com";
+      MATRIX_E2EE_MODE = "required";
+      # Password login runs on every start; without a fixed ID each one is a new
+      # device with an empty crypto store.
+      MATRIX_DEVICE_ID = "HERMES";
+      # Answer every owner message, so threads the agent has not joined get replies too.
+      MATRIX_REQUIRE_MENTION = "false";
+      # Rooms already answer in a thread per message; direct chats only do when asked.
+      MATRIX_DM_AUTO_THREAD = "true";
+    };
     environmentFiles = [config.age.secrets.hermes-env.path];
     # Docker copies the host's resolvers when it creates the container; before
     # Tailscale is up that leaves public DNS, which cannot resolve the proxy name.

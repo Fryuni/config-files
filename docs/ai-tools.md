@@ -170,6 +170,30 @@ git add -A secrets/loem/hermes-env secrets/rekeyed/loem
 Deploying the change restarts the container. Environment variables take precedence
 over `/var/lib/hermes/.env`.
 
+On Matrix the gateway signs in as `@claw:lferraz.com` on `https://matrix.lferraz.com`
+with `MATRIX_PASSWORD` from the secret, which also holds `MATRIX_RECOVERY_KEY`. The
+other Matrix settings are not secret and sit in the container's `environment` in
+`servers/loem/hermes.nix`. The homeserver federates, so only `@luiz:lferraz.com` can
+message or invite the agent.
+
+- **Replies:** the agent answers every message from the owner, in a thread. A message
+  outside a thread starts one (`MATRIX_DM_AUTO_THREAD` in a direct chat, Hermes's
+  default elsewhere), and a message inside a thread is answered there.
+- **Sessions:** each thread is its own session, so a new top-level message is a new
+  conversation and follow-ups belong inside its thread.
+- **Rooms with more than two members:** `MATRIX_REQUIRE_MENTION=false` drops the
+  @mention Hermes otherwise wants there, including in threads it has not joined.
+- **Encryption:** required. `MATRIX_RECOVERY_KEY` in the secret, the account's Secure
+  Backup key, cross-signs the device on every start. `MATRIX_DEVICE_ID` keeps the
+  password logins on one device, so the keys under
+  `/var/lib/hermes/platforms/matrix` stay valid. Hermes does not restore backed-up
+  room keys: messages from before the device first signed in, or from before a lost
+  key store, stay unreadable to it.
+
+Every connection attempt is a password login, the gateway's own reconnects included,
+and Tuwunel allows one account five in a row, then one every five and a half minutes.
+Repeated failures therefore end in `M_LIMIT_EXCEEDED` until the allowance refills.
+
 The service backup captures `/var/lib/hermes` with online SQLite exports while the
 gateway keeps running, so conversations and scheduled runs are not interrupted.
 
@@ -177,6 +201,9 @@ gateway keeps running, so conversations and scheduled runs are not interrupted.
 systemctl is-active docker-hermes.service
 journalctl -u docker-hermes.service --since '10 minutes ago'
 sudo docker exec -it hermes hermes chat -Q -q 'Reply with OK'
+# The journal only carries warnings. Expect "cross-signing verified via recovery key"
+# and "E2EE enabled".
+sudo grep Matrix: /var/lib/hermes/logs/gateway.log | tail
 curl -s https://hermes.loem.lferraz.dev/api/status | jq '.auth_required, .auth_providers'
 ```
 
