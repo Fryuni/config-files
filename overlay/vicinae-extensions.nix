@@ -29,5 +29,6 @@ in {
     "nerdfont-search"
     "nix"
     "port-killer"
+    "pulseaudio"
   ];
 }
