@@ -197,6 +197,16 @@ Repeated failures therefore end in `M_LIMIT_EXCEEDED` until the allowance refill
 The service backup captures `/var/lib/hermes` with online SQLite exports while the
 gateway keeps running, so conversations and scheduled runs are not interrupted.
 
+On `note`, `send-hermes-credentials` (`common/scripts/send-hermes-credentials.mts`,
+packaged in `nix-home/notebook.nix`) syncs selected Bitwarden credentials (logins with
+optional TOTP seeds, payment cards, and addresses) into Hermes's encrypted local vault.
+It unlocks Bitwarden via `bw` if needed, lets you fuzzy-search and multi-select entries
+with `gum filter --no-limit`, looks up the Bitwarden login for
+`https://hermes.loem.lferraz.dev`, signs into the Hermes Webapp (`/auth/password-login`),
+mints a gateway WebSocket ticket (`/api/webapp/socket-ticket?socket=gateway`), and calls
+`vault.add` or `vault.update` over `/api/ws` before logging out. Pass `--dry-run`,
+`--no-sync`, `--hermes-url <url>`, or `--hermes-item <id|name>` as needed.
+
 ```bash
 systemctl is-active docker-hermes.service
 journalctl -u docker-hermes.service --since '10 minutes ago'

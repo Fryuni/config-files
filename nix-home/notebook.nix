@@ -2,7 +2,19 @@
   pkgs,
   config,
   ...
-}: {
+}: let
+  sendHermesCredentials = pkgs.writeShellApplication {
+    name = "send-hermes-credentials";
+    runtimeInputs = with pkgs; [
+      bun
+      gum
+      master.bitwarden-cli
+    ];
+    text = ''
+      exec bun ${../common/scripts/send-hermes-credentials.mts} "$@"
+    '';
+  };
+in {
   imports = [
     ./ui
     ./gaming
@@ -19,6 +31,7 @@
     master.bitwarden-menu
     master.qbittorrent
     gws
+    sendHermesCredentials
 
     (makeDesktopItem {
       name = "set-camera-normal";

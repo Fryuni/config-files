@@ -352,6 +352,17 @@
           metrics-dashboards = import ./tests/metrics-dashboards.nix {
             inherit pkgs;
           };
+          send-hermes-credentials =
+            pkgs.runCommand "send-hermes-credentials-check" {
+              nativeBuildInputs = [pkgs.bun];
+            } ''
+              export HOME="$TMPDIR"
+              mkdir -p common/scripts tests
+              cp ${./common/scripts/send-hermes-credentials.mts} common/scripts/send-hermes-credentials.mts
+              cp ${./tests/send-hermes-credentials.test.ts} tests/send-hermes-credentials.test.ts
+              bun test tests/send-hermes-credentials.test.ts
+              touch $out
+            '';
         }
         // nixpkgs.lib.optionalAttrs (system == "x86_64-linux") {
           machine-backups-coverage = import ./tests/machine-backups-coverage.nix {
