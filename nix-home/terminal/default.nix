@@ -2,6 +2,7 @@
   imports = [
     ./ai.nix
     ./cli.nix
+    ./iamb.nix
     ./neovim.nix
     ./tmux.nix
   ];

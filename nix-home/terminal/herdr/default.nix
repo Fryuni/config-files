@@ -61,6 +61,11 @@ in {
               type = "pane";
               command = "lazygit";
             }
+            {
+              key = "prefix+alt+m";
+              type = "pane";
+              command = "iamb";
+            }
           ];
         };
 
