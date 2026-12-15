@@ -9,12 +9,13 @@
   uid = "10000";
   alias = "hermes";
   webappPort = 9120;
+  caBundle = "/etc/ssl/certs/ca-certificates.crt";
   envSecret = ../../secrets/loem/hermes-env;
   seedConfigFile = (pkgs.formats.yaml {}).generate "hermes-config.yaml" {
     model = {
       provider = "custom";
       model = "claude-fable-5-2";
-      base_url = "http://llm.loem.lferraz.dev/v1";
+      base_url = "https://llm.loem.lferraz.dev/v1";
       # CLIProxyAPI accepts tailnet requests without a key; Hermes needs a non-empty value.
       api_key = "none";
     };
@@ -40,9 +41,17 @@ in {
     # Docker publishes ports past the NixOS firewall, so bind to loopback and
     # let Caddy be the only reachable entrypoint.
     ports = ["127.0.0.1:${toString webappPort}:${toString webappPort}"];
-    volumes = ["${stateDir}:/opt/data"];
+    volumes = [
+      "${stateDir}:/opt/data"
+      # loem's public roots plus the tailnet CA.
+      "${config.security.pki.caBundle}:${caBundle}:ro"
+    ];
     # Matrix as @claw; MATRIX_PASSWORD and MATRIX_RECOVERY_KEY come from the secret.
     environment = {
+      # HTTPX, Requests and Node can bypass the image's system trust store.
+      SSL_CERT_FILE = caBundle;
+      REQUESTS_CA_BUNDLE = caBundle;
+      NODE_EXTRA_CA_CERTS = caBundle;
       MATRIX_HOMESERVER = "https://matrix.lferraz.com";
       MATRIX_USER_ID = "@claw:lferraz.com";
       # The homeserver federates, so only the owner may reach the agent.

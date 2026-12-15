@@ -147,12 +147,15 @@ single owner, with the agent's terminal and file tools inside the container.
 Everything lives in `/var/lib/hermes`, mounted at `/opt/data` and owned by the image's
 runtime user (UID 10000): `config.yaml`, sessions, memories, skills and the SQLite
 databases. On the first start the service seeds `config.yaml` with the Webapp settings
-above, a custom provider at `http://llm.loem.lferraz.dev/v1` (CLIProxyAPI) and the
+above, a custom provider at `https://llm.loem.lferraz.dev/v1` (CLIProxyAPI) and the
 model `claude-fable-5-2`.
 Hermes owns the file afterwards, so later changes are made in place, for example with
 `sudo docker exec -it hermes hermes model`; the seed is not applied again. The
 container uses Tailscale's resolver (`--dns=100.100.100.100`), which answers the proxy
 name and public names alike, whether or not Tailscale was up when it was created.
+The container mounts `loem`'s CA bundle read-only so HTTPX, Requests and Node trust
+both public and tailnet services. For an existing installation, change `model.base_url`
+in `/var/lib/hermes/config.yaml` to the HTTPS URL above and restart `docker-hermes.service`.
 
 Gateway credentials and the Webapp sign-in are environment variables from the agenix
 secret `secrets/loem/hermes-env`, passed to the container as a Docker env file: one
