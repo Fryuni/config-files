@@ -75,6 +75,43 @@ is kept synchronized with `https://git.fryuni.dev/Fryuni/finances.git` through t
 `https://fava.loem.lferraz.dev`, starting `fava.service` on the first request and stopping
 it after 15 minutes of inactivity.
 
+## JupyterHub
+
+`nixos/modules/jupyterhub.nix` (imported on both `note` and `loem`) runs a personal
+JupyterHub instance as an on-demand systemd user service (`jupyterhub.service`) for
+`lotus`, listening only on loopback (`127.0.0.1:18888`, with the internal Hub API on
+`127.0.0.1:18889` and `configurable-http-proxy` API on `127.0.0.1:18890`, keeping
+standalone Jupyter's default port `8888` free). The private Tailnet Caddy proxy exposes
+it at `https://jup.note.lferraz.dev` and `https://jup.loem.lferraz.dev` through
+`lferraz-tailnet-on-demand` with `cors = false` (same-origin only, omitting Caddy's
+reflected credentialed CORS headers and preflight shortcut), and
+`configurable-http-proxy` runs with `--no-x-forward` so Caddy's `X-Forwarded-Proto` and
+`X-Forwarded-Host` headers reach JupyterHub and JupyterLab unmodified.
+
+The service is not started at boot or login (`wantedBy = []`) and starts on the first
+request to `https://jup.<host>.lferraz.dev`. `ExecStartPost` verifies that the managed
+`configurable-http-proxy` child process owns the listening socket on `127.0.0.1:18888`
+and waits for `http://127.0.0.1:18888/hub/health` before `systemctl --user start`
+returns so cold requests do not race proxy route registration. Both the Tailnet alias
+(`idleTimeout` unset) and JupyterLab's kernel manager
+(`MappingKernelManager.cull_idle_timeout = 0`) disable idle shutdown, so the server and
+started kernels stay up until stopped manually. Using "Stop My Server" in the Hub
+Control Panel (`/hub/home`) stops `lotus`'s single-user JupyterLab server and kernels
+while leaving JupyterHub running; running `systemctl --user stop jupyterhub.service`
+(after closing open `jup.<host>.lferraz.dev` browser tabs so reconnect requests do not
+immediately wake it again) stops the entire service.
+
+Because it serves a single user on the private Tailnet, it signs directly into `lotus`'s
+JupyterLab server (`/home/lotus` notebook root, `zsh` terminal shell) without a password
+prompt; access control is the Tailnet (with `cors = false` blocking cross-origin browser
+reads from sibling Tailnet origins). Declared kernels are Python 3 (`ipykernel`, with
+`duckdb`) and Bun JavaScript/TypeScript via `cdp-kernel --runtime bun`
+(`overlay/packages/cdp-kernel.nix`, with `@duckdb/node-api` preinstalled on `NODE_PATH`
+and `libstdc++` exposed so both direct imports and `jupyter.sql` work with remote
+Parquet files). State under `/home/lotus/.local/state/jupyterhub` is registered for
+online SQLite backups (`optional = true`), while the ephemeral proxy PID file lives in
+`RuntimeDirectory`.
+
 ## Metrics
 
 `servers/loem/metrics/` runs VictoriaMetrics on loopback with one month of retention,

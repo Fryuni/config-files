@@ -106,7 +106,12 @@ The existing Caddy listener forwards these aliases over a private Unix socket
 to `lferraz-tailnet-on-demand.service`. The helper binds no TCP listener and
 accepts only configured alias names and ports. Root owns the socket directory;
 the `caddy` group can connect to the socket but cannot change commands or state.
-Caddy continues to handle TLS and CORS.
+Caddy continues to handle TLS and CORS; set `cors = false` on an alias for
+authenticated same-origin services so Caddy omits reflected credentialed CORS
+headers and the helper forwards `OPTIONS` preflights to the backend. For
+`service`-backed aliases, the helper checks `systemctl is-active --quiet` before
+reusing a listening socket so traffic is not routed to an unrelated listener if
+the unit was stopped manually.
 
 Activity includes preflight requests, ordinary HTTP requests, and open
 streaming or WebSocket connections. The idle period starts again when the

@@ -348,3 +348,195 @@ func TestRequestWaitsForIdleStop(t *testing.T) {
 		t.Fatal("request failed to restart after racing idle shutdown")
 	}
 }
+
+func TestDisabledPreflightForwardsOptionsWithOrigin(t *testing.T) {
+	var optionsForwarded atomic.Int32
+	s, front, starts, _ := fixture(t, func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodOptions {
+			optionsForwarded.Add(1)
+		}
+		w.WriteHeader(http.StatusMethodNotAllowed)
+	})
+	disabled := false
+	s.cfg.HandlePreflight = &disabled
+	req, err := http.NewRequest(http.MethodOptions, front.URL+"/hub/api", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.Header.Set("Origin", "https://sibling.note.example.test")
+	resp, err := front.Client().Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusMethodNotAllowed || starts.Load() != 1 || optionsForwarded.Load() != 1 {
+		t.Fatalf("status=%d starts=%d forwarded=%d", resp.StatusCode, starts.Load(), optionsForwarded.Load())
+	}
+}
+
+func TestManualStopRevalidatesUnitBeforeReusingListener(t *testing.T) {
+	// Bind a fixed loopback port that alternates between the real backend and an unrelated listener.
+	probe, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	addr := probe.Addr().String()
+	_, portStr, _ := net.SplitHostPort(addr)
+	port, _ := strconv.Atoi(portStr)
+	probe.Close()
+
+	var realHits, impostorHits atomic.Int32
+	var mu sync.Mutex
+	var unitActive bool
+	var realServer *http.Server
+	var realLn net.Listener
+	streamStarted := make(chan struct{})
+	releaseStream := make(chan struct{})
+	var closeRelease sync.Once
+	t.Cleanup(func() { closeRelease.Do(func() { close(releaseStream) }) })
+
+	startReal := func() error {
+		mu.Lock()
+		defer mu.Unlock()
+		ln, err := net.Listen("tcp", addr)
+		if err != nil {
+			return err
+		}
+		srv := &http.Server{Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			realHits.Add(1)
+			if r.URL.Path == "/stream" {
+				w.Header().Set("Content-Type", "text/event-stream")
+				w.WriteHeader(http.StatusOK)
+				w.(http.Flusher).Flush()
+				close(streamStarted)
+				<-releaseStream
+				return
+			}
+			w.WriteHeader(http.StatusOK)
+		})}
+		go srv.Serve(ln)
+		realLn, realServer, unitActive = ln, srv, true
+		return nil
+	}
+	stopReal := func() {
+		mu.Lock()
+		defer mu.Unlock()
+		unitActive = false
+		if realServer != nil {
+			realServer.Close()
+			realServer = nil
+		}
+		if realLn != nil {
+			realLn.Close()
+			realLn = nil
+		}
+	}
+	t.Cleanup(stopReal)
+
+	s, err := newService(targetConfig{
+		Port: port, Start: []string{"start"}, Check: []string{"check"},
+		IdleTimeout: 0, StartupTimeout: 2, StopTimeout: 1,
+	}, filepath.Join(t.TempDir(), "hub"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.run = func(_ context.Context, args []string) error {
+		switch args[0] {
+		case "check":
+			mu.Lock()
+			ok := unitActive
+			mu.Unlock()
+			if !ok {
+				return errors.New("inactive")
+			}
+			return nil
+		case "start":
+			return startReal()
+		default:
+			return nil
+		}
+	}
+	front := httptest.NewServer(s)
+	t.Cleanup(front.Close)
+
+	// 1. Cold request starts the managed unit cleanly and keeps one admission open across the stop.
+	streamResp, err := front.Client().Get(front.URL + "/stream")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { streamResp.Body.Close() })
+	<-streamStarted
+	if streamResp.StatusCode != http.StatusOK || realHits.Load() != 1 {
+		t.Fatalf("initial stream request: status=%d realHits=%d", streamResp.StatusCode, realHits.Load())
+	}
+
+	// 2. Manual stop outside the helper while the stream admission is still active,
+	// followed immediately by an unrelated listener taking the same port.
+	stopReal()
+	impostorLn, err := net.Listen("tcp", addr)
+	if err != nil {
+		t.Fatal(err)
+	}
+	impostorSrv := &http.Server{Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		impostorHits.Add(1)
+		w.WriteHeader(http.StatusOK)
+	})}
+	go impostorSrv.Serve(impostorLn)
+	t.Cleanup(func() {
+		impostorSrv.Close()
+		impostorLn.Close()
+	})
+
+	// Next overlapping request must still check unitActive, attempt restart (failing because the port is taken),
+	// and refuse to forward requests/cookies to the unrelated listener.
+	if status := request(t, front, http.MethodGet); status != http.StatusServiceUnavailable {
+		t.Fatalf("expected 503 when port is occupied by unrelated listener, got %d", status)
+	}
+	if impostorHits.Load() != 0 {
+		t.Fatalf("unrelated listener received %d requests", impostorHits.Load())
+	}
+	closeRelease.Do(func() { close(releaseStream) })
+	streamResp.Body.Close()
+
+	// 3. Once the unrelated listener exits, the next request restarts the real unit cleanly.
+	impostorSrv.Close()
+	impostorLn.Close()
+	if status := request(t, front, http.MethodGet); status != http.StatusOK || realHits.Load() != 2 {
+		t.Fatalf("recovery request: status=%d realHits=%d", status, realHits.Load())
+	}
+}
+
+func TestColdStartRejectsExistingListenerWhenUnitNotActive(t *testing.T) {
+	var impostorHits atomic.Int32
+	impostor := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		impostorHits.Add(1)
+		w.WriteHeader(http.StatusOK)
+	}))
+	t.Cleanup(impostor.Close)
+	port := impostor.Listener.Addr().(*net.TCPAddr).Port
+
+	s, err := newService(targetConfig{
+		Port: port, Start: []string{"start"}, Check: []string{"check"},
+		IdleTimeout: 0, StartupTimeout: 2, StopTimeout: 1,
+	}, filepath.Join(t.TempDir(), "cold"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Simulate an asynchronous start command that returns while the unit is still not active
+	// (e.g. failing to bind because the impostor already holds the port).
+	s.run = func(_ context.Context, args []string) error {
+		if args[0] == "check" {
+			return errors.New("inactive")
+		}
+		return nil
+	}
+	front := httptest.NewServer(s)
+	t.Cleanup(front.Close)
+
+	if status := request(t, front, http.MethodGet); status != http.StatusServiceUnavailable {
+		t.Fatalf("expected 503 when unit is not active after start, got %d", status)
+	}
+	if impostorHits.Load() != 0 {
+		t.Fatalf("existing unrelated listener received %d requests", impostorHits.Load())
+	}
+}

@@ -88,6 +88,14 @@ Loem also serves Fava on demand at `https://fava.loem.lferraz.dev` from the
 `~/IsoWorkspaces/finances` Beancount repository synced across `note` and `loem`. See
 [Fava](docs/services.md#fava).
 
+`note` and `loem` serve personal JupyterHub instances on demand at
+`https://jup.note.lferraz.dev` and `https://jup.loem.lferraz.dev` through the private
+Tailnet proxy as systemd user services for `lotus`, with Python 3 and Bun (`cdp-kernel`)
+kernels (both with DuckDB preinstalled for local and remote Parquet analysis) and no
+idle timeout so they stay running once started until stopped manually. They sign
+directly into `lotus`'s server behind the Tailnet (with same-origin-only proxy rules).
+See [JupyterHub](docs/services.md#jupyterhub).
+
 The Pi also runs a [gost](https://gost.run) proxy on port 8888 that speaks both HTTP and
 SOCKS5, bound only to its Tailnet addresses, so individual apps can send requests from the Pi
 without making it an exit node (for example `HTTPS_PROXY=http://rpi3:8888` or

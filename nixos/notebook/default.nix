@@ -9,6 +9,7 @@
     ./nvidia.nix
     ../modules/development.nix
     ../modules/gaming.nix
+    ../modules/jupyterhub.nix
     ../modules/networking/tailscale.nix
     ../modules/t3code.nix
   ];

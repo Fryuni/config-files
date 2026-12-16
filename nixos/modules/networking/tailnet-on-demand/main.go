@@ -22,12 +22,18 @@ import (
 )
 
 type targetConfig struct {
-	Port           int      `json:"port"`
-	Start          []string `json:"start"`
-	Stop           []string `json:"stop"`
-	IdleTimeout    int      `json:"idleTimeout"`
-	StartupTimeout int      `json:"startupTimeout"`
-	StopTimeout    int      `json:"stopTimeout"`
+	Port            int      `json:"port"`
+	Start           []string `json:"start"`
+	Stop            []string `json:"stop"`
+	Check           []string `json:"check,omitempty"`
+	HandlePreflight *bool    `json:"handlePreflight,omitempty"`
+	IdleTimeout     int      `json:"idleTimeout"`
+	StartupTimeout  int      `json:"startupTimeout"`
+	StopTimeout     int      `json:"stopTimeout"`
+}
+
+func (c targetConfig) handlePreflight() bool {
+	return c.HandlePreflight == nil || *c.HandlePreflight
 }
 
 type configuration struct {
@@ -94,6 +100,15 @@ func (s *service) listening(ctx context.Context) bool {
 	return true
 }
 
+func (s *service) unitActive(ctx context.Context) bool {
+	if len(s.cfg.Check) == 0 {
+		return true
+	}
+	checkCtx, cancel := context.WithTimeout(ctx, 2*time.Second)
+	defer cancel()
+	return s.run(checkCtx, s.cfg.Check) == nil
+}
+
 // begin keeps the original request (including its unread body) waiting until
 // the backend listens. Concurrent cold requests share a single startup.
 func (s *service) begin(ctx context.Context) error {
@@ -103,7 +118,7 @@ func (s *service) begin(ctx context.Context) error {
 		return err
 	}
 	s.lastUsed = time.Now()
-	if !s.ready || !s.listening(ctx) {
+	if !s.ready || !s.unitActive(ctx) || !s.listening(ctx) {
 		s.ready = false
 		// Persist ownership before starting, so partial starts and helper
 		// restarts can still be cleaned up. /run clears this on reboot.
@@ -122,6 +137,9 @@ func (s *service) begin(ctx context.Context) error {
 				return fmt.Errorf("waiting for %s: %w", s.address, startup.Err())
 			case <-time.After(100 * time.Millisecond):
 			}
+		}
+		if !s.unitActive(startup) {
+			return errors.New("check: service not active after start")
 		}
 		s.ready = true
 	}
@@ -144,7 +162,7 @@ func (s *service) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		// idle period after they finish, regardless of their duration.
 		s.lastUsed = time.Now()
 	}()
-	if r.Method == http.MethodOptions && strings.TrimSpace(r.Header.Get("Origin")) != "" {
+	if s.cfg.handlePreflight() && r.Method == http.MethodOptions && strings.TrimSpace(r.Header.Get("Origin")) != "" {
 		w.WriteHeader(http.StatusNoContent)
 		return
 	}

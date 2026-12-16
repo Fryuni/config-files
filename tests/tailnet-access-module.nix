@@ -61,6 +61,12 @@
               service = "desktop.service";
               user = "lotus";
             };
+            same-origin = {
+              port = 8091;
+              service = "same-origin.service";
+              user = "lotus";
+              cors = false;
+            };
             scripted = {
               port = 8090;
               startScript = "echo start";
@@ -266,8 +272,10 @@ in
     jq -e '.invalidScriptUser | any(contains("user requires service"))' config.json
     jq -e '.invalidDuplicatePort | any(contains("distinct backend ports"))' config.json
     jq -e '.invalidDuplicateUnit | any(contains("same systemd service"))' config.json
-    jq -e '.targets.dormant.start[1:] == ["start", "example.service"] and .targets.dormant.stop[1:] == ["stop", "example.service"]' "$onDemandConfig"
-    jq -e '.targets.desktop.start[1:] == ["--user", "--machine=lotus@.host", "start", "desktop.service"]' "$onDemandConfig"
+    jq -e '.targets.dormant.start[1:] == ["start", "example.service"] and .targets.dormant.stop[1:] == ["stop", "example.service"] and .targets.dormant.check[1:] == ["--quiet", "is-active", "example.service"] and .targets.dormant.handlePreflight == true' "$onDemandConfig"
+    jq -e '.targets.desktop.start[1:] == ["--user", "--machine=lotus@.host", "start", "desktop.service"] and .targets.desktop.check[1:] == ["--user", "--machine=lotus@.host", "--quiet", "is-active", "desktop.service"]' "$onDemandConfig"
+    jq -e '.targets["same-origin"].handlePreflight == false and .targets["same-origin"].check[1:] == ["--user", "--machine=lotus@.host", "--quiet", "is-active", "same-origin.service"]' "$onDemandConfig"
+    jq -e '.targets.scripted.check == [] and .targets.scripted.handlePreflight == true' "$onDemandConfig"
     jq -e '.targets.dormant.idleTimeout == 300 and .targets.desktop.idleTimeout == 0 and .checkInterval == 30' "$onDemandConfig"
     "$(jq -r '.targets.scripted.start[0]' "$onDemandConfig")" | grep -Fx start
     "$(jq -r '.targets.scripted.stop[0]' "$onDemandConfig")" | grep -Fx stop
@@ -277,6 +285,8 @@ in
     # Every CORS response header override and preflight shortcut must require a non-empty Origin header.
     jq -e '[.. | objects | select((.handle? | type) == "array" and any(.handle[]; .handler? == "headers" and ((.response?.set? // {}) | keys | any(startswith("Access-Control-")))))] | length > 0 and all((.match? // []) | length > 0 and all(.header_regexp?.Origin?.pattern? == "\\S"))' caddy.json
     jq -e '[.. | objects | select((.handle? | type) == "array" and any(.handle[]; .handler? == "static_response" and .status_code? == 204))] | length > 0 and all((.match? // []) | length > 0 and all(.method? == ["OPTIONS"] and .header_regexp?.Origin?.pattern? == "\\S"))' caddy.json
+    # On-demand aliases with cors = false must omit Caddy's reflected CORS headers completely.
+    jq -e '[.. | objects | select((.match? // []) | any(.header_regexp?.Host?.name? == "alias_same_origin")) | [.. | objects | select(.handler? == "headers" and ((.response?.set? // {}) | keys | any(startswith("Access-Control-"))))] | length == 0] | length > 0 and all' caddy.json
 
     python3 - <<'PY'
     import http.client

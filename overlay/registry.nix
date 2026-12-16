@@ -31,6 +31,17 @@
 {
   # --- Ordinary packages: registry-owned exposure + nix-update ---
 
+  cdp-kernel = {
+    package = ./packages/cdp-kernel.nix;
+    update = {
+      kind = "nix-update";
+      args = [
+        "--version-regex"
+        ''^v?([0-9]+\.[0-9]+\.[0-9]+)$''
+      ];
+    };
+  };
+
   # Upstream also publishes `qualification-*` prerelease tags; only follow
   # stable semver releases.
   cpa-manager-plus = {

@@ -2,6 +2,7 @@
 {pkgs, ...}: {
   imports = [
     ../../nixos/modules/docker.nix
+    ../../nixos/modules/jupyterhub.nix
     ../../nixos/modules/software-raid.nix
     ../../nixos/modules/t3code.nix
 

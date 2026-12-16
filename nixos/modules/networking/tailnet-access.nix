@@ -38,10 +38,11 @@
     doCheck = true;
     meta.mainProgram = "tailnet-on-demand";
   };
-  serviceCommand = target: action:
+  serviceCommand = target: args:
     ["${pkgs.systemd}/bin/systemctl"]
     ++ lib.optionals (target.user != null) ["--user" "--machine=${target.user}@.host"]
-    ++ [action target.service];
+    ++ args
+    ++ [target.service];
   scriptCommand = alias: action: script:
     lib.optional (script != null) (toString (pkgs.writeShellScript "tailnet-${alias}-${action}" ''
       set -euo pipefail
@@ -54,18 +55,20 @@
     targets =
       lib.mapAttrs (alias: target: {
         inherit (target) port startupTimeout stopTimeout;
+        handlePreflight = target.cors;
         idleTimeout =
           if target.idleTimeout == null
           then 0
           else target.idleTimeout;
         start =
           if target.service != null
-          then serviceCommand target "start"
+          then serviceCommand target ["start"]
           else scriptCommand alias "start" target.startScript;
         stop =
           if target.service != null
-          then serviceCommand target "stop"
+          then serviceCommand target ["stop"]
           else scriptCommand alias "stop" target.stopScript;
+        check = lib.optionals (target.service != null) (serviceCommand target ["--quiet" "is-active"]);
       })
       onDemandAliases;
   });
@@ -119,11 +122,18 @@
         then portProxyHandler "127.0.0.1:${toString target}"
         else if builtins.isAttrs target
         then
-          portProxyHandlerWithHeaders {
-            upstream = "unix/${onDemandSocket}";
-            hostHeader = alias;
-            preflight = false;
-          }
+          if target.cors
+          then
+            portProxyHandlerWithHeaders {
+              upstream = "unix/${onDemandSocket}";
+              hostHeader = alias;
+              preflight = false;
+            }
+          else ''
+            reverse_proxy unix/${onDemandSocket} {
+              header_up Host ${alias}
+            }
+          ''
         else target;
     in ''
       @${matcher} header_regexp ${matcher} Host ${aliasHostRegexp alias}
@@ -367,6 +377,11 @@ in {
                 type = types.ints.positive;
                 default = 30;
                 description = "Maximum seconds for the stop action; failures are retried on the next idle check.";
+              };
+              cors = mkOption {
+                type = types.bool;
+                default = true;
+                description = "Whether Caddy adds reflected credentialed CORS headers and the on-demand helper answers OPTIONS preflights with 204. Set to false for authenticated same-origin services.";
               };
             };
           })
