@@ -19,4 +19,4 @@ if [ -t 0 ]; then
   args+=("--tty")
 fi
 
-exec docker run "${args[@]}" crocttech/php-base-image:php8.5-dev "$SHIM_NAME" "$@"
+exec docker run "${args[@]}" crocttech/php-base-image:8.5-dev "$SHIM_NAME" "$@"
