@@ -101,8 +101,8 @@
     version = "0.1.35";
   };
   cargo-expand = {
-    crateSha256 = "sha256-Mq0zE0QAlHtlsf1voZiQRHlL9OaGz03/r7CyEw70bms=";
-    depsHash = "sha256-8HCJYfLlNx6piU0oMew3esvOvwHU2T/pXDGAPBmBlsQ=";
+    crateSha256 = "sha256-RgpM7VvhGSdKb580BzYUP2KhzjW2rF8Wz6oZF1VqjDo=";
+    depsHash = "sha256-7CFseuWU9wlHNBvOHYpFypfpMf16Mv5wgiBLz3s7la4=";
     description = "Wrapper around rustc -Zunpretty=expanded. Shows the result of macro expansion and #[derive] expansion.";
     homepage = null;
     id = "cargo-expand";
@@ -118,7 +118,7 @@
         url = "https://github.com/dtolnay";
       }
     ];
-    version = "1.0.129";
+    version = "1.0.130";
   };
   cargo-lock = {
     crateSha256 = "sha256-FyFCNXOn30K5zbQUpKNZKGIKrwurwl/Zvi+7ELg6DwE=";
