@@ -9,16 +9,16 @@
 }:
 buildNpmPackage rec {
   pname = "cdp-kernel";
-  version = "0.19.0";
+  version = "0.20.0";
 
   src = fetchFromGitHub {
     owner = "tlockney";
     repo = "cdp-kernel";
     tag = "v${version}";
-    hash = "sha256-eq8Ghexyv+OlgDBX9GJX5m3+lZ4FE82nlfdkVuBciFc=";
+    hash = "sha256-KeIHS5CmdWu9sqBvObrNEfiJ8i7ZDpgZHO8UZbvqUjY=";
   };
 
-  npmDepsHash = "sha256-VdgP2LtTdNb46NknAtulRi3Qdks0IQR85K0zodwTEQI=";
+  npmDepsHash = "sha256-8Z/YHtkzs2oUs5rjWuP0kWUjIm8F0ICjkrdXGCa2csQ=";
 
   nativeBuildInputs = [makeWrapper];
 
