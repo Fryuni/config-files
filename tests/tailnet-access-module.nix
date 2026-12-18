@@ -51,6 +51,13 @@
           dns.enable = false;
           proxy.aliases = {
             node-red = 1880;
+            direct-port = {
+              port = 1881;
+            };
+            direct-no-cors = {
+              port = 1882;
+              cors = false;
+            };
             dormant = {
               port = 8088;
               service = "example.service";
@@ -104,6 +111,22 @@
     ];
   };
 
+  staticAttrAliasesEvaluated = emptyAliasesEvaluated.extendModules {
+    modules = [
+      {
+        services.lferrazTailnetAccess.proxy.aliases = {
+          port-only = {
+            port = 8080;
+          };
+          no-cors = {
+            port = 8080;
+            cors = false;
+          };
+        };
+      }
+    ];
+  };
+
   dnsEvaluated = lib.nixosSystem {
     system = pkgs.stdenv.hostPlatform.system;
     inherit pkgs;
@@ -134,12 +157,17 @@
   onDemandService = cfg.systemd.services.lferraz-tailnet-on-demand;
   onDemandExecStart = onDemandService.serviceConfig.ExecStart;
   onDemandArguments = lib.splitString " " onDemandExecStart;
-  invalidAliases = aliases: let
-    invalid = evaluated.extendModules {
+  failedTailnetAssertions = eval:
+    builtins.filter (
+      message:
+        lib.hasInfix "Tailnet" message || lib.hasInfix "lferrazTailnetAccess" message
+    ) (map (assertion: assertion.message) (builtins.filter (assertion: !assertion.assertion) eval.config.assertions));
+  failedAliasAssertions = aliases: let
+    checked = evaluated.extendModules {
       modules = [{services.lferrazTailnetAccess.proxy.aliases = lib.mkForce aliases;}];
     };
   in
-    map (assertion: assertion.message) (builtins.filter (assertion: !assertion.assertion) invalid.config.assertions);
+    failedTailnetAssertions checked;
 
   configJson = builtins.toJSON {
     dnsOnlyBackupDirectories = dnsEvaluated.config.services.machineBackups.directories;
@@ -172,33 +200,77 @@
     onDemandPreserve = onDemandService.serviceConfig.RuntimeDirectoryPreserve;
     caddyAfter = cfg.systemd.services.caddy.after;
     emptyHasHelper = emptyAliasesEvaluated.config.systemd.services ? lferraz-tailnet-on-demand;
+    staticAttrHasHelper = staticAttrAliasesEvaluated.config.systemd.services ? lferraz-tailnet-on-demand;
+    staticAttrCaddyAfter = staticAttrAliasesEvaluated.config.systemd.services.caddy.after;
+    staticAttrFailedAssertions = failedTailnetAssertions staticAttrAliasesEvaluated;
     disabledHasHelper =
       (evaluated.extendModules {
         modules = [{services.lferrazTailnetAccess.proxy.enable = false;}];
       }).config.systemd.services ? lferraz-tailnet-on-demand;
-    invalidMissingStart = invalidAliases {bad.port = 8080;};
-    invalidMissingStop = invalidAliases {
+    validPortOnly = failedAliasAssertions {good.port = 8080;};
+    validNoCors = failedAliasAssertions {
+      good = {
+        port = 8080;
+        cors = false;
+      };
+    };
+    validDuplicateStaticPorts = failedAliasAssertions {
+      one = {
+        port = 8080;
+        cors = false;
+      };
+      two = {
+        port = 8080;
+        cors = true;
+      };
+    };
+    invalidIdleWithoutStop = failedAliasAssertions {
+      bad = {
+        port = 8080;
+        idleTimeout = 60;
+      };
+    };
+    invalidStopWithoutStart = failedAliasAssertions {
+      bad = {
+        port = 8080;
+        stopScript = "true";
+      };
+    };
+    invalidUserWithoutService = failedAliasAssertions {
+      bad = {
+        port = 8080;
+        user = "lotus";
+      };
+    };
+    invalidServiceWithStopScript = failedAliasAssertions {
+      bad = {
+        port = 8080;
+        service = "example.service";
+        stopScript = "true";
+      };
+    };
+    invalidMissingStop = failedAliasAssertions {
       bad = {
         port = 8080;
         startScript = "true";
         idleTimeout = 1;
       };
     };
-    invalidMixedStart = invalidAliases {
+    invalidMixedStart = failedAliasAssertions {
       bad = {
         port = 8080;
         service = "example.service";
         startScript = "true";
       };
     };
-    invalidScriptUser = invalidAliases {
+    invalidScriptUser = failedAliasAssertions {
       bad = {
         port = 8080;
         startScript = "true";
         user = "lotus";
       };
     };
-    invalidDuplicatePort = invalidAliases {
+    invalidDuplicatePort = failedAliasAssertions {
       one = {
         port = 8080;
         service = "one.service";
@@ -208,7 +280,7 @@
         service = "two.service";
       };
     };
-    invalidDuplicateUnit = invalidAliases {
+    invalidDuplicateUnit = failedAliasAssertions {
       one = {
         port = 8080;
         service = "one.service";
@@ -238,6 +310,12 @@ in
     jq -e '.extraConfig | contains("@alias_node_red header_regexp alias_node_red Host ^node-red\\.note\\.example\\.test(?::[0-9]+)?$")' config.json
     jq -e '.extraConfig | contains("reverse_proxy 127.0.0.1:1880")' config.json
     jq -e '.extraConfig | contains("header_up Host 127.0.0.1:1880")' config.json
+    jq -e '.extraConfig | contains("@alias_direct_port header_regexp alias_direct_port Host ^direct-port\\.note\\.example\\.test(?::[0-9]+)?$")' config.json
+    jq -e '.extraConfig | contains("reverse_proxy 127.0.0.1:1881")' config.json
+    jq -e '.extraConfig | contains("header_up Host 127.0.0.1:1881")' config.json
+    jq -e '.extraConfig | contains("@alias_direct_no_cors header_regexp alias_direct_no_cors Host ^direct-no-cors\\.note\\.example\\.test(?::[0-9]+)?$")' config.json
+    jq -e '.extraConfig | contains("reverse_proxy 127.0.0.1:1882")' config.json
+    jq -e '.extraConfig | contains("header_up Host 127.0.0.1:1882")' config.json
 
     # T3 Code's Effect HTTP client sends tracing and orchestration headers on cross-origin discovery.
     jq -e '[.extraConfig | capture("Access-Control-Allow-Headers \"(?<headers>[^\"]+)\""; "g") | .headers | ascii_downcase | split(", ") | (index("b3") != null and index("traceparent") != null and index("x-t3-orchestration-protocol") != null)] | length > 0 and all' config.json
@@ -265,13 +343,20 @@ in
     jq -e '.extraConfig | contains("header_up Host dormant")' config.json
     jq -e '.onDemandUser == "root" and .onDemandGroup == "caddy" and .onDemandRuntimeMode == "0750" and .onDemandPreserve == "restart"' config.json
     jq -e '.caddyAfter | index("lferraz-tailnet-on-demand.service")' config.json
-    jq -e '.emptyHasHelper == false and .disabledHasHelper == false' config.json
-    jq -e '.invalidMissingStart | any(contains("exactly one"))' config.json
-    jq -e '.invalidMissingStop | any(contains("needs stopScript"))' config.json
-    jq -e '.invalidMixedStart | any(contains("exactly one"))' config.json
+    jq -e '.emptyHasHelper == false and .staticAttrHasHelper == false and .disabledHasHelper == false' config.json
+    jq -e '.staticAttrCaddyAfter | index("lferraz-tailnet-on-demand.service") | not' config.json
+    jq -e '.staticAttrFailedAssertions == []' config.json
+    jq -e '.validPortOnly == [] and .validNoCors == [] and .validDuplicateStaticPorts == []' config.json
+    jq -e '.invalidIdleWithoutStop | any(contains("requires service or stopScript"))' config.json
+    jq -e '.invalidStopWithoutStart | any(contains("stopScript requires startScript"))' config.json
+    jq -e '.invalidUserWithoutService | any(contains("user requires service"))' config.json
+    jq -e '.invalidServiceWithStopScript | any(contains("stopScript cannot be combined with service"))' config.json
+    jq -e '.invalidMissingStop | any(contains("requires service or stopScript"))' config.json
+    jq -e '.invalidMixedStart | any(contains("cannot specify both"))' config.json
     jq -e '.invalidScriptUser | any(contains("user requires service"))' config.json
     jq -e '.invalidDuplicatePort | any(contains("distinct backend ports"))' config.json
     jq -e '.invalidDuplicateUnit | any(contains("same systemd service"))' config.json
+    jq -e '(.targets | has("direct-port") | not) and (.targets | has("direct-no-cors") | not)' "$onDemandConfig"
     jq -e '.targets.dormant.start[1:] == ["start", "example.service"] and .targets.dormant.stop[1:] == ["stop", "example.service"] and .targets.dormant.check[1:] == ["--quiet", "is-active", "example.service"] and .targets.dormant.handlePreflight == true' "$onDemandConfig"
     jq -e '.targets.desktop.start[1:] == ["--user", "--machine=lotus@.host", "start", "desktop.service"] and .targets.desktop.check[1:] == ["--user", "--machine=lotus@.host", "--quiet", "is-active", "desktop.service"]' "$onDemandConfig"
     jq -e '.targets["same-origin"].handlePreflight == false and .targets["same-origin"].check[1:] == ["--user", "--machine=lotus@.host", "--quiet", "is-active", "same-origin.service"]' "$onDemandConfig"
@@ -285,8 +370,8 @@ in
     # Every CORS response header override and preflight shortcut must require a non-empty Origin header.
     jq -e '[.. | objects | select((.handle? | type) == "array" and any(.handle[]; .handler? == "headers" and ((.response?.set? // {}) | keys | any(startswith("Access-Control-")))))] | length > 0 and all((.match? // []) | length > 0 and all(.header_regexp?.Origin?.pattern? == "\\S"))' caddy.json
     jq -e '[.. | objects | select((.handle? | type) == "array" and any(.handle[]; .handler? == "static_response" and .status_code? == 204))] | length > 0 and all((.match? // []) | length > 0 and all(.method? == ["OPTIONS"] and .header_regexp?.Origin?.pattern? == "\\S"))' caddy.json
-    # On-demand aliases with cors = false must omit Caddy's reflected CORS headers completely.
-    jq -e '[.. | objects | select((.match? // []) | any(.header_regexp?.Host?.name? == "alias_same_origin")) | [.. | objects | select(.handler? == "headers" and ((.response?.set? // {}) | keys | any(startswith("Access-Control-"))))] | length == 0] | length > 0 and all' caddy.json
+    # Aliases with cors = false (both direct and on-demand) must omit Caddy's reflected CORS headers and preflight shortcut completely.
+    jq -e '[.. | objects | select((.match? // []) | any(.header_regexp?.Host?.name? as $n | $n == "alias_same_origin" or $n == "alias_direct_no_cors")) | [.. | objects | select((.handler? == "headers" and ((.response?.set? // {}) | keys | any(startswith("Access-Control-")))) or (.handler? == "static_response" and .status_code? == 204))] | length == 0] | length >= 4 and all' caddy.json
 
     python3 - <<'PY'
     import http.client
@@ -338,7 +423,7 @@ in
 
     def rewrite_upstreams(node):
         if isinstance(node, dict):
-            if node.get("dial") == "127.0.0.1:1880":
+            if node.get("dial") in ("127.0.0.1:1880", "127.0.0.1:1881", "127.0.0.1:1882"):
                 node["dial"] = f"127.0.0.1:{upstream_port}"
             for value in node.values():
                 rewrite_upstreams(value)
@@ -399,6 +484,7 @@ in
 
         for host in [
             "node-red.note.example.test",
+            "direct-port.note.example.test",
             f"{upstream_port}.note.example.test",
             f"{upstream_port}-local.note.example.test",
         ]:
@@ -439,6 +525,27 @@ in
             assert hdrs.get("access-control-allow-origin") == "https://client.example.test", (host, hdrs)
             assert hdrs.get("access-control-allow-credentials") == "true", (host, hdrs)
             assert hdrs.get("vary") == "Origin", (host, hdrs)
+
+        # Direct port aliases with cors = false omit CORS overrides and forward OPTIONS preflights to upstream.
+        no_cors_host = "direct-no-cors.note.example.test"
+        for req_headers in [{}, {"Origin": "https://client.example.test"}]:
+            status, hdrs = send(no_cors_host, "GET", req_headers)
+            assert status == 200, (no_cors_host, req_headers, status, hdrs)
+            assert hdrs.get("x-upstream") == "yes", (no_cors_host, hdrs)
+            assert hdrs.get("x-seen-host") == "127.0.0.1:1882", (no_cors_host, hdrs)
+            assert hdrs.get("access-control-allow-origin") == "https://upstream.example", (no_cors_host, req_headers, hdrs)
+            assert hdrs.get("vary") == "Accept-Encoding", (no_cors_host, req_headers, hdrs)
+            for h in cors_only_headers:
+                assert h not in hdrs, (no_cors_host, req_headers, h, hdrs)
+
+        for req_headers in [{}, {"Origin": "https://client.example.test"}]:
+            status, hdrs = send(no_cors_host, "OPTIONS", req_headers)
+            assert status == 200, (no_cors_host, req_headers, status, hdrs)
+            assert hdrs.get("x-upstream-options") == "yes", (no_cors_host, hdrs)
+            assert hdrs.get("allow") == "GET, OPTIONS", (no_cors_host, hdrs)
+            assert "access-control-allow-origin" not in hdrs, (no_cors_host, hdrs)
+            for h in cors_only_headers:
+                assert h not in hdrs, (no_cors_host, req_headers, h, hdrs)
 
         # -local routes still rewrite the upstream Origin header without triggering response CORS overrides when client Origin is absent.
         local_host = f"{upstream_port}-local.note.example.test"

@@ -53,7 +53,10 @@ in {
   systemd.services.t3code = lib.mkIf (!graphical) service;
   systemd.user.services.t3code = lib.mkIf graphical service;
 
-  services.lferrazTailnetAccess.proxy.aliases.t3 = port;
+  services.lferrazTailnetAccess.proxy.aliases.t3 = {
+    inherit port;
+    cors = false;
+  };
 
   services.machineBackups.directories = [
     {

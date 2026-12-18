@@ -27,7 +27,9 @@
     BUN_OPTIONS = lib.mkDefault "--use-system-ca";
   };
 
-  onDemandAliases = lib.filterAttrs (_: builtins.isAttrs) cfg.proxy.aliases;
+  attrAliases = lib.filterAttrs (_: builtins.isAttrs) cfg.proxy.aliases;
+  isOnDemandAlias = target: target.service != null || target.startScript != null;
+  onDemandAliases = lib.filterAttrs (_: isOnDemandAlias) attrAliases;
   onDemandRuntimeDir = "/run/lferraz-tailnet-on-demand";
   onDemandSocket = "${onDemandRuntimeDir}/proxy.sock";
   onDemandPackage = pkgs.buildGoModule {
@@ -77,32 +79,38 @@
     upstream,
     hostHeader ? upstream,
     originHeader ? null,
-    preflight ? true,
-  }: ''
-    @has_origin header_regexp Origin \S
-    header @has_origin {
-      >Access-Control-Allow-Origin "{http.request.header.Origin}"
-      >Access-Control-Allow-Credentials "true"
-      >Access-Control-Allow-Methods "GET, HEAD, POST, PUT, PATCH, DELETE, OPTIONS"
-      >Access-Control-Allow-Headers "Authorization, Content-Type, Accept, Origin, User-Agent, DNT, Cache-Control, X-Requested-With, If-Modified-Since, Range, b3, traceparent, X-T3-Orchestration-Protocol"
-      >Access-Control-Expose-Headers "Content-Length, Content-Range"
-      >Access-Control-Max-Age "3600"
-      >Vary "Origin"
-    }
-
-    ${lib.optionalString preflight ''
-      @preflight {
-        method OPTIONS
-        header_regexp Origin \S
-      }
-      respond @preflight "" 204
-    ''}
-
-    reverse_proxy ${upstream} {
-      header_up Host ${hostHeader}
-      ${lib.optionalString (originHeader != null) "header_up Origin ${originHeader}"}
-    }
-  '';
+    cors ? true,
+    preflight ? cors,
+  }:
+    lib.concatStringsSep "\n" (
+      lib.optional cors ''
+        @has_origin header_regexp Origin \S
+        header @has_origin {
+          >Access-Control-Allow-Origin "{http.request.header.Origin}"
+          >Access-Control-Allow-Credentials "true"
+          >Access-Control-Allow-Methods "GET, HEAD, POST, PUT, PATCH, DELETE, OPTIONS"
+          >Access-Control-Allow-Headers "Authorization, Content-Type, Accept, Origin, User-Agent, DNT, Cache-Control, X-Requested-With, If-Modified-Since, Range, b3, traceparent, X-T3-Orchestration-Protocol"
+          >Access-Control-Expose-Headers "Content-Length, Content-Range"
+          >Access-Control-Max-Age "3600"
+          >Vary "Origin"
+        }
+      ''
+      ++ lib.optional preflight ''
+        @preflight {
+          method OPTIONS
+          header_regexp Origin \S
+        }
+        respond @preflight "" 204
+      ''
+      ++ [
+        ''
+          reverse_proxy ${upstream} {
+            header_up Host ${hostHeader}
+            ${lib.optionalString (originHeader != null) "header_up Origin ${originHeader}"}
+          }
+        ''
+      ]
+    );
   portProxyHandler = upstream: portProxyHandlerWithHeaders {inherit upstream;};
   localPortProxyHandler = port:
     portProxyHandlerWithHeaders {
@@ -122,18 +130,19 @@
         then portProxyHandler "127.0.0.1:${toString target}"
         else if builtins.isAttrs target
         then
-          if target.cors
+          if isOnDemandAlias target
           then
             portProxyHandlerWithHeaders {
               upstream = "unix/${onDemandSocket}";
               hostHeader = alias;
+              inherit (target) cors;
               preflight = false;
             }
-          else ''
-            reverse_proxy unix/${onDemandSocket} {
-              header_up Host ${alias}
+          else
+            portProxyHandlerWithHeaders {
+              upstream = "127.0.0.1:${toString target.port}";
+              inherit (target) cors;
             }
-          ''
         else target;
     in ''
       @${matcher} header_regexp ${matcher} Host ${aliasHostRegexp alias}
@@ -339,7 +348,7 @@ in {
             options = {
               port = mkOption {
                 type = types.ints.between 1 65535;
-                description = "Local HTTP port to wait for and proxy to on 127.0.0.1.";
+                description = "Local HTTP port on 127.0.0.1 to proxy to (and wait for when started on demand).";
               };
               service = mkOption {
                 type = types.nullOr (types.strMatching "[a-zA-Z0-9_@.:-]+[.]service");
@@ -381,7 +390,7 @@ in {
               cors = mkOption {
                 type = types.bool;
                 default = true;
-                description = "Whether Caddy adds reflected credentialed CORS headers and the on-demand helper answers OPTIONS preflights with 204. Set to false for authenticated same-origin services.";
+                description = "Whether Caddy adds reflected credentialed CORS headers and answers OPTIONS preflights with 204 (in the on-demand helper for on-demand aliases). Set to false for authenticated same-origin services or backends that handle CORS themselves.";
               };
             };
           })
@@ -389,6 +398,10 @@ in {
         default = {};
         example = {
           node-red = 1880;
+          dashboard = {
+            port = 3000;
+            cors = false;
+          };
           ollama = {
             port = 11434;
             service = "ollama.service";
@@ -407,11 +420,15 @@ in {
           A string value is inserted directly into the alias-specific `handle`
           block, after matching `<alias>.${deviceName}.${publicDomain}`.
 
-          An attribute set starts a system/user service or custom script before
-          proxying, with optional idle shutdown. Disable the backend's boot,
-          login, socket and timer activation separately. Traffic must use this
-          named alias to participate in startup and idle tracking. Each backend
-          must have only one on-demand alias.
+          An attribute set configures a local port proxy on `127.0.0.1:<port>`
+          with optional proxy settings (such as `cors = false`) and/or optional
+          on-demand startup via a system/user service or custom script (with
+          optional idle shutdown). When neither `service` nor `startScript` is
+          set, Caddy proxies directly to the port without routing through
+          `lferraz-tailnet-on-demand`. For on-demand aliases, disable the
+          backend's boot, login, socket and timer activation separately; traffic
+          must use the named alias to participate in startup and idle tracking,
+          and each backend must have only one on-demand alias.
         '';
       };
     };
@@ -533,44 +550,24 @@ in {
     })
 
     (mkIf (cfg.proxy.enable && onDemandAliases != {}) {
-      assertions =
-        lib.concatLists (lib.mapAttrsToList (alias: target: [
-            {
-              assertion = (target.service != null) != (target.startScript != null);
-              message = "Tailnet alias ${alias} must specify exactly one of service and startScript.";
-            }
-            {
-              assertion = target.service == null || target.stopScript == null;
-              message = "Tailnet alias ${alias}: stopScript cannot be combined with service.";
-            }
-            {
-              assertion = target.user == null || target.service != null;
-              message = "Tailnet alias ${alias}: user requires service; scripts run as root.";
-            }
-            {
-              assertion = target.idleTimeout == null || target.service != null || target.stopScript != null;
-              message = "Tailnet alias ${alias} needs stopScript for idle shutdown.";
-            }
-          ])
-          onDemandAliases)
-        ++ [
-          {
-            assertion = let
-              ports = lib.mapAttrsToList (_: target: target.port) onDemandAliases;
-            in
-              builtins.length ports == builtins.length (lib.unique ports);
-            message = "Tailnet on-demand aliases must use distinct backend ports to share one activity counter per backend.";
-          }
-          {
-            assertion = let
-              units =
-                lib.mapAttrsToList (_: target: [target.user target.service])
-                (lib.filterAttrs (_: target: target.service != null) onDemandAliases);
-            in
-              builtins.length units == builtins.length (lib.unique units);
-            message = "Tailnet on-demand aliases must not manage the same systemd service more than once.";
-          }
-        ];
+      assertions = [
+        {
+          assertion = let
+            ports = lib.mapAttrsToList (_: target: target.port) onDemandAliases;
+          in
+            builtins.length ports == builtins.length (lib.unique ports);
+          message = "Tailnet on-demand aliases must use distinct backend ports to share one activity counter per backend.";
+        }
+        {
+          assertion = let
+            units =
+              lib.mapAttrsToList (_: target: [target.user target.service])
+              (lib.filterAttrs (_: target: target.service != null) onDemandAliases);
+          in
+            builtins.length units == builtins.length (lib.unique units);
+          message = "Tailnet on-demand aliases must not manage the same systemd service more than once.";
+        }
+      ];
 
       systemd.services.lferraz-tailnet-on-demand = {
         description = "Start Tailnet HTTP backends on demand and stop them after inactivity";
@@ -603,16 +600,40 @@ in {
         }
       ];
 
-      assertions = [
-        {
-          assertion = cfg.certificates.enable;
-          message = "services.lferrazTailnetAccess.proxy requires services.lferrazTailnetAccess.certificates.enable.";
-        }
-        {
-          assertion = lib.all validAliasName aliasNames;
-          message = "services.lferrazTailnetAccess.proxy.aliases names must be lowercase, non-numeric DNS labels.";
-        }
-      ];
+      assertions =
+        [
+          {
+            assertion = cfg.certificates.enable;
+            message = "services.lferrazTailnetAccess.proxy requires services.lferrazTailnetAccess.certificates.enable.";
+          }
+          {
+            assertion = lib.all validAliasName aliasNames;
+            message = "services.lferrazTailnetAccess.proxy.aliases names must be lowercase, non-numeric DNS labels.";
+          }
+        ]
+        ++ lib.concatLists (lib.mapAttrsToList (alias: target: [
+            {
+              assertion = !(target.service != null && target.startScript != null);
+              message = "Tailnet alias ${alias} cannot specify both service and startScript.";
+            }
+            {
+              assertion = target.service == null || target.stopScript == null;
+              message = "Tailnet alias ${alias}: stopScript cannot be combined with service.";
+            }
+            {
+              assertion = target.stopScript == null || isOnDemandAlias target;
+              message = "Tailnet alias ${alias}: stopScript requires startScript.";
+            }
+            {
+              assertion = target.user == null || target.service != null;
+              message = "Tailnet alias ${alias}: user requires service; scripts run as root.";
+            }
+            {
+              assertion = target.idleTimeout == null || target.service != null || target.stopScript != null;
+              message = "Tailnet alias ${alias}: idleTimeout requires service or stopScript for idle shutdown.";
+            }
+          ])
+          attrAliases);
 
       services.lferrazTailnetAccess.baseHost = "${deviceName}.${publicDomain}";
 

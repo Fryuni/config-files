@@ -197,9 +197,11 @@ health were verified afterward.
 ## Tailnet access
 
 `nixos/modules/networking/tailnet-access.nix` supplies private DNS, local CA
-certificates, and Caddy routes for named aliases and numeric port hostnames. Aliases can
-also start a system service, a user service, or a custom script before proxying to a
-local port, with optional shutdown after inactivity. These aliases enable a root-owned
+certificates, and Caddy routes for named aliases and numeric port hostnames.
+Attribute-set aliases can customize port proxy behavior (such as `cors = false`)
+directly in Caddy, and independently configure on-demand startup of a system
+service, a user service, or a custom script with optional shutdown after
+inactivity. Aliases with on-demand startup enable a root-owned
 `lferraz-tailnet-on-demand` helper behind a Caddy-accessible Unix socket. It waits for
 readiness, tracks active HTTP and WebSocket connections, and checks idle time
 periodically. Backend boot/login activation must be disabled in the owning service

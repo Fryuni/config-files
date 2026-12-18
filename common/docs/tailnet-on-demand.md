@@ -1,8 +1,25 @@
 # On-demand Tailnet aliases
 
 `services.lferrazTailnetAccess.proxy.aliases` accepts an attribute set for a
-backend that should start when its named hostname is requested. Integer ports
-and custom Caddy handler strings still work as before.
+local port proxy with optional proxy settings (such as `cors = false`) and/or
+on-demand lifecycle management (`service` or `startScript`). An attribute set
+without `service` or `startScript` proxies directly in Caddy without starting
+`lferraz-tailnet-on-demand`. Integer ports and custom Caddy handler strings
+still work as before.
+
+## Direct port alias without custom CORS
+
+For an already running service on `127.0.0.1:8080` that should not receive
+Caddy's reflected CORS headers or `OPTIONS` preflight shortcut:
+
+```nix
+{
+  services.lferrazTailnetAccess.proxy.aliases.my-app = {
+    port = 8080;
+    cors = false;
+  };
+}
+```
 
 ## System service
 
@@ -106,9 +123,10 @@ The existing Caddy listener forwards these aliases over a private Unix socket
 to `lferraz-tailnet-on-demand.service`. The helper binds no TCP listener and
 accepts only configured alias names and ports. Root owns the socket directory;
 the `caddy` group can connect to the socket but cannot change commands or state.
-Caddy continues to handle TLS and CORS; set `cors = false` on an alias for
-authenticated same-origin services so Caddy omits reflected credentialed CORS
-headers and the helper forwards `OPTIONS` preflights to the backend. For
+Caddy continues to handle TLS and CORS; set `cors = false` on any attribute-set
+alias for authenticated same-origin services (or backends that manage CORS
+themselves) so Caddy omits reflected credentialed CORS headers and `OPTIONS`
+preflights are forwarded to the backend. For
 `service`-backed aliases, the helper checks `systemctl is-active --quiet` before
 reusing a listening socket so traffic is not routed to an unrelated listener if
 the unit was stopped manually.

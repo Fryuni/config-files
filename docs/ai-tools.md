@@ -27,7 +27,8 @@ and system tools.
 
 The backend binds only to `127.0.0.1:3773`. The existing tailnet DNS, certificates, and
 Caddy proxy expose the `t3` alias at `https://t3.note.lferraz.dev` and
-`https://t3.loem.lferraz.dev`; no public backend port or separate Tailscale Serve
+`https://t3.loem.lferraz.dev` with `cors = false` (omitting Caddy's custom CORS headers
+and preflight shortcut); no public backend port or separate Tailscale Serve
 configuration is added. T3's own pairing/authentication remains enabled. Inspect startup
 and pairing details with `journalctl --user -u t3code.service` on `note`, or
 `journalctl -u t3code.service` on `loem`. After applying the configuration, the user
