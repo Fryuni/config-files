@@ -65,6 +65,10 @@
     };
   };
 
+  services.nixAutoUpdate.ci.requiredContexts = [
+    "Validate / NixOS loem toplevel (push)"
+    "Validate / Flake checks (x86_64-linux) (push)"
+  ];
   services.nixStoreCache.uploadConcurrency = 4;
   services.machineBackups = {
     enable = true;

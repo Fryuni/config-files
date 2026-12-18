@@ -103,6 +103,17 @@ without making it an exit node (for example `HTTPS_PROXY=http://rpi3:8888` or
 Tailnet reach. Only gost's direct connections to the Pi's loopback are blocked (except the DNS
 stub); services the Pi publishes on its Tailnet address, such as those behind Caddy, stay reachable.
 
+All machines (`note`, `loem`, `gce-automation`, and `rpi3`) run a periodic
+[auto-update service](nixos/modules/nix-auto-update.nix) every fifteen minutes (with two-minute
+jitter) that polls `main` on `git.fryuni.dev/Fryuni/nix-files` via a treeless bare mirror. Each
+system closure embeds its clean Git commit (or dirty marker) in
+`/etc/nix-auto-update/revision.json`, and standalone Home Manager on `note` records the same
+metadata in `~/.config/nix-auto-update/revision.json`. A host only updates when every tracked
+generation (active system, boot profile, and on `note` standalone Home Manager) is a clean
+ancestor of `main` and Forgejo CI reports a passing commit status on `main`. Testing a dirty build
+or unmerged branch locally pauses automatic updates (for both NixOS and Home Manager on `note`)
+until switched back to `main`. See [automatic updates](docs/maintenance.md#automatic-updates).
+
 ## Configurations
 
 | Configuration | Platform | Purpose |

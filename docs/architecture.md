@@ -40,9 +40,17 @@ Important composition rules:
   `overlay/`.
 - `channelOverlays` expose alternate package channels as `pkgs.master` and `pkgs.stable`
   while preserving the active package set as `unstable` inside those channel imports.
-- Every NixOS system gets the agenix, agenix-rekey, and disabled-by-default machine
-  backup modules before its machine modules. Services can declare their backup
-  state on every machine without enrolling it in scheduled backups.
+- Every NixOS system gets the agenix, agenix-rekey, disabled-by-default machine
+  backup, and `nixos/modules/nix-auto-update.nix` modules before its machine modules,
+  with `services.nixAutoUpdate.flakeAttr` defaulted to the flake configuration name.
+  Services can declare their backup state on every machine without enrolling it in
+  scheduled backups.
+- Both `nixos/default.nix` and `servers/common.nix` enable `services.nixAutoUpdate`,
+  so `note`, `loem`, `gce-automation`, and `rpi3` check `main` every fifteen minutes
+  via `common/nix-auto-update/runner.py`. On `note`, `nixos/notebook/default.nix`
+  couples standalone Home Manager (`lotus@note`) to the system updater using the
+  revision file declared by `nix-home/modules/nix-auto-update.nix`; on `loem`,
+  embedded Home Manager updates automatically with the NixOS switch.
 - Native x86_64 builds use the normal `system` and shared `pkgs`; cross builds set
   host/build platforms and reuse the same overlay policy.
 - `note` and `loem` enable `nixos/modules/machine-backups.nix`, which packages the

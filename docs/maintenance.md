@@ -140,6 +140,38 @@ in `.forgejo/workflows/validate.yml` and `.forgejo/workflows/update.yml`.
   update step receives the `READ_ONLY_GITHUB_TOKEN` Actions secret as `GITHUB_TOKEN` for
   authenticated GitHub API requests to reduce rate limiting.
 
+## Automatic updates
+
+Every managed machine (`note`, `loem`, `gce-automation`, and `rpi3`) runs
+`nix-auto-update.timer` every fifteen minutes (`*:0/15` with `RandomizedDelaySec = "2min"`
+and `Persistent = true`).
+
+- Each NixOS closure embeds its applied commit in `/etc/nix-auto-update/revision.json`
+  (and `system.configurationRevision`), marking dirty or non-Git builds as `dirty: true`.
+  On `note`, standalone Home Manager writes the same schema to
+  `~/.config/nix-auto-update/revision.json`.
+- On each tick, `common/nix-auto-update/runner.py` checks `/run/current-system`,
+  `/nix/var/nix/profiles/system`, and (on `note`) `~/.config/nix-auto-update/revision.json`.
+  If any tracked target is missing, dirty, or not an ancestor of `origin/main` in the
+  treeless Git mirror (`/var/lib/nix-auto-update/repo.git`), the run skips all updates so
+  local `nixos-rebuild test`/`boot`/`switch` or `home-manager switch` experiments are never
+  overwritten.
+- Before building, the runner queries the Forgejo combined commit-status endpoint for the
+  target `main` commit and defers until `state == "success"` with at least one status and
+  every host-specific `Validate` push context (`services.nixAutoUpdate.ci.requiredContexts`)
+  reporting `success`.
+- Builds use `git+https://git.fryuni.dev/Fryuni/nix-files.git?rev=<sha>&shallow=1` to
+  match `.forgejo/workflows/validate.yml` shallow checkouts and maximize binary cache hits
+  from `https://nix-cache.fryuni.dev`. On `note`, both NixOS and Home Manager are pre-built
+  before either is activated.
+- Inspect status or run manually with:
+
+```bash
+systemctl list-timers nix-auto-update.timer
+journalctl -u nix-auto-update.service
+sudo systemctl start nix-auto-update.service
+```
+
 ## Choosing validation
 
 Prefer the narrow output that matches the change:
@@ -160,6 +192,11 @@ Prefer the narrow output that matches the change:
   reviewing whether the patch is still needed before updating or removing the assertion.
 - Run `nix build .#checks.x86_64-linux.vite-plus-updater` for the Vite+ updater, or
   `python3 -B tests/vite-plus-updater.py` for a fast offline replay without Nix.
+- Run `nix build .#checks.x86_64-linux.nix-auto-update-module`,
+  `nix build .#checks.x86_64-linux.nix-auto-update-coverage`, and
+  `nix build .#checks.x86_64-linux.nix-auto-update-runtime` to verify the auto-update
+  module options, fleet wiring, and isolated runtime gating (Git ancestry, dirty/branch
+  skips, coupled Home Manager gating, CI status gating, and pre-build abort behavior).
 - Run `nix build .#checks.x86_64-linux.machine-backups-module` for evaluated backup
   module behavior, `nix build .#checks.x86_64-linux.machine-backups-coverage` for
   actual `note`/`loem` registrations (including the standalone Home Manager bridge),

@@ -67,6 +67,7 @@
   };
 
   services = {
+    nixAutoUpdate.enable = lib.mkDefault true;
     machineBackups = {
       directories = [
         {

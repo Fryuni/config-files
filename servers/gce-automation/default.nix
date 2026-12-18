@@ -3,6 +3,10 @@
     ../common.nix
   ];
 
+  services.nixAutoUpdate.ci.requiredContexts = [
+    "Validate / Flake checks (x86_64-linux) (push)"
+  ];
+
   fileSystems."/data" = {
     fsType = "ext4";
     device = "/dev/disk/by-id/google-data";

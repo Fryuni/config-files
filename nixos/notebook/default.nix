@@ -42,6 +42,19 @@
     peerHost = "loem";
     homeManager = inputs.self.homeConfigurations."lotus@note".config.services.machineBackups;
   };
+  services.nixAutoUpdate = {
+    ci.requiredContexts = [
+      "Validate / NixOS note toplevel (push)"
+      "Validate / Home Manager lotus@note activation (push)"
+      "Validate / Flake checks (x86_64-linux) (push)"
+    ];
+    homeManager = {
+      enable = true;
+      user = "lotus";
+      flakeAttr = "lotus@note";
+      revisionFile = inputs.self.homeConfigurations."lotus@note".config.services.nixAutoUpdate.revisionFile;
+    };
+  };
   # The Microdia webcam can report valid V4L2 control values while its
   # internal image processor remains misconfigured after power-on. Rewrite
   # the known-good controls whenever its capture node is initialized.

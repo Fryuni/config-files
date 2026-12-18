@@ -218,7 +218,7 @@
             isCross = entry.system != buildSystem;
           in
             acc
-            // builtins.mapAttrs (_: modules:
+            // builtins.mapAttrs (hostName: modules:
               nixpkgs.lib.nixosSystem (
                 {
                   modules =
@@ -227,6 +227,10 @@
                       attrs.agenix-rekey.nixosModules.default
                       ./agenix-rekey.nix
                       ./nixos/modules/machine-backups.nix
+                      ./nixos/modules/nix-auto-update.nix
+                      {
+                        services.nixAutoUpdate.flakeAttr = nixpkgs.lib.mkDefault hostName;
+                      }
                     ]
                     ++ modules
                     ++ nixpkgs.lib.optionals (!isCross) [
@@ -341,6 +345,15 @@
           nix-store-cache-command = import ./tests/nix-store-cache-command.nix {
             inherit pkgs;
           };
+          nix-auto-update-module = import ./tests/nix-auto-update-module.nix {
+            inherit pkgs;
+            inherit (nixpkgs) lib;
+            nixAutoUpdateModule = ./nixos/modules/nix-auto-update.nix;
+            homeAutoUpdateModule = ./nix-home/modules/nix-auto-update.nix;
+          };
+          nix-auto-update-runtime = import ./tests/nix-auto-update-runtime.nix {
+            inherit pkgs;
+          };
           machine-backups-module = import ./tests/machine-backups-module.nix {
             inherit pkgs;
             inherit (nixpkgs) lib;
@@ -365,6 +378,12 @@
             '';
         }
         // nixpkgs.lib.optionalAttrs (system == "x86_64-linux") {
+          nix-auto-update-coverage = import ./tests/nix-auto-update-coverage.nix {
+            inherit pkgs;
+            inherit (nixpkgs) lib;
+            inherit (self) nixosConfigurations;
+            noteHome = self.homeConfigurations."lotus@note";
+          };
           machine-backups-coverage = import ./tests/machine-backups-coverage.nix {
             inherit pkgs;
             inherit (nixpkgs) lib;

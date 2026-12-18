@@ -65,7 +65,12 @@
     '';
   };
 
-  services.openssh. settings = {
+  services.nixAutoUpdate.ci.requiredContexts = [
+    "Validate / rpi3 toplevel (push)"
+    "Validate / Flake checks (x86_64-linux) (push)"
+  ];
+
+  services.openssh.settings = {
     KbdInteractiveAuthentication = false;
   };
 }
