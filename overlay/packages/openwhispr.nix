@@ -4,11 +4,11 @@
   lib,
 }: let
   pname = "openwhispr";
-  version = "1.12.2";
+  version = "1.12.7";
 
   src = fetchurl {
     url = "https://github.com/OpenWhispr/openwhispr/releases/download/v${version}/OpenWhispr-${version}-linux-x86_64.AppImage";
-    hash = "sha256-m+kw4DHQnOxPnV1BgjUpnzTiKxcXLUCn0cJRGRu5kag=";
+    hash = "sha256-aU34qfOM4icLi//dErIR7ymB7NaKl6vNF7XJQEHnoWM=";
   };
 
   extracted = appimageTools.extract {
