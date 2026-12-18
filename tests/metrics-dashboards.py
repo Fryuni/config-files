@@ -94,7 +94,7 @@ class DashboardQueriesTest(unittest.TestCase):
             pass
         # Imports are asynchronous. Flush only this disposable database before
         # querying; no fixture or administrative request reaches production.
-        with urlopen(cls.url + "/internal/force_flush", timeout=5):
+        with urlopen(Request(cls.url + "/internal/force_flush", method="POST"), timeout=5):
             pass
 
     @classmethod
@@ -148,7 +148,7 @@ class DashboardQueriesTest(unittest.TestCase):
         sample = 'up{host="failed",job="tailscale"} 0 %d\n' % ((self.now - 15) * 1000)
         with urlopen(Request(self.url + "/api/v1/import/prometheus", data=sample.encode()), timeout=5):
             pass
-        with urlopen(self.url + "/internal/force_flush", timeout=5):
+        with urlopen(Request(self.url + "/internal/force_flush", method="POST"), timeout=5):
             pass
         self.assertEqual(float(self.query(exporter, host="failed")[0]["value"][1]), 0)
 

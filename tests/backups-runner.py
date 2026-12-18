@@ -553,7 +553,7 @@ threading.Event.wait = wait
         root = storage / "snapshots/backup"
         chunks = storage / "immutable/backup"
         class API(BaseHTTPRequestHandler):
-            def do_GET(self):
+            def do_POST(self):
                 if self.path == "/snapshot/create":
                     root.mkdir(parents=True)
                     chunks.mkdir(parents=True)

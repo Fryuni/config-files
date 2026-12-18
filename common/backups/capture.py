@@ -25,7 +25,7 @@ import tempfile
 import uuid
 import time
 from urllib.parse import quote, urlencode
-from urllib.request import urlopen
+from urllib.request import Request, urlopen
 from urllib.error import URLError
 
 
@@ -965,7 +965,7 @@ def _postgres(entry, selection, timeout_seconds):
 
 def _victoria_api(url):
     try:
-        with urlopen(url, timeout=30) as response:
+        with urlopen(Request(url, method="POST"), timeout=30) as response:
             result = json.load(response)
         if result.get("status") != "ok":
             raise CaptureError("VictoriaMetrics snapshot API did not succeed")

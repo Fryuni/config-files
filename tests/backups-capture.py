@@ -16,7 +16,7 @@ import stat
 import sys
 import errno
 import socket
-from urllib.request import urlopen
+from urllib.request import Request, urlopen
 from urllib.error import URLError
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from urllib.parse import parse_qs, urlparse, urlencode
@@ -991,7 +991,7 @@ signal.pidfd_send_signal = delayed_signal
         (native / "data").symlink_to(chunks, target_is_directory=True)
         snapshots = {"unrelated-snapshot"}
         class API(BaseHTTPRequestHandler):
-            def do_GET(self):
+            def do_POST(self):
                 request = urlparse(self.path)
                 if request.path == "/snapshot/create":
                     snapshots.add("capture-snapshot")
@@ -1053,7 +1053,7 @@ signal.pidfd_send_signal = delayed_signal
         sample_time = int((time.time() - 120) * 1000)
         with urlopen(original_url + "/api/v1/import/prometheus", data=('backup_recovery_fixture{host="fixture"} 42 ' + str(sample_time) + "\n").encode(), timeout=10):
             pass
-        with urlopen(original_url + "/snapshot/create", timeout=10) as response:
+        with urlopen(Request(original_url + "/snapshot/create", method="POST"), timeout=10) as response:
             unrelated = json.load(response)["snapshot"]
         capture.prepare({"captures": [{"name": "victoria", "kind": "victoria", "url": original_url, "storagePath": str(data)}]}, self.staging)
         with urlopen(original_url + "/snapshot/list", timeout=10) as response:
