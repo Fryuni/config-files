@@ -1,11 +1,11 @@
 # DO NOT EDIT! This file is generated automatically by update.sh
 _: {
-  version = "3.279.0";
+  version = "3.281.0";
   pulumiPkgs = {
     x86_64-linux = [
       {
-        url = "https://get.pulumi.com/releases/sdk/pulumi-v3.279.0-linux-x64.tar.gz";
-        sha256 = "1c2lbmrwxcf68lp1xsgacxdl1lnacfavhjbfdgz7p6i4xidfivsa";
+        url = "https://get.pulumi.com/releases/sdk/pulumi-v3.281.0-linux-x64.tar.gz";
+        sha256 = "1nm853pzh75m8nvrhby32s72a0g2aw3dh666nhjjihrvli7an645";
       }
       {
         url = "https://api.pulumi.com/releases/plugins/pulumi-resource-docker-v5.3.0-linux-amd64.tar.gz";
@@ -28,8 +28,8 @@ _: {
         sha256 = "1zra1ck64gs4nwqf62ksfmpbx24lxw6vsgi47j4v8q051m89fgq3";
       }
       {
-        url = "https://api.pulumi.com/releases/plugins/pulumi-resource-kubernetes-v4.35.1-linux-amd64.tar.gz";
-        sha256 = "15zys1gh5zvz3gmnqsx665c9xpggbacizld31m3br0ld9z1jzv4y";
+        url = "https://api.pulumi.com/releases/plugins/pulumi-resource-kubernetes-v4.35.2-linux-amd64.tar.gz";
+        sha256 = "18c9d5lczz4xh0v8nz5f0l81zlkvff0xjr9kl2pxzy4lp8hss1ps";
       }
       {
         url = "https://api.pulumi.com/releases/plugins/pulumi-resource-postgresql-v3.18.3-linux-amd64.tar.gz";
