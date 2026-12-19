@@ -90,3 +90,16 @@ building a new image or deploying.
   GCE controller and publisher credentials, and local runner token rotation.
 - [GitHub Actions runners](../servers/loem/github-actions.md#credentials-and-first-deployment)
   covers agenix credentials and bootstrap token files.
+
+## Automatic update notifications
+
+Create a dedicated **Nix updates** application on [Gotify](https://gotify.vps1.fryuni.dev)
+under the account used by your phone. Run `agenix -e secrets/nix-auto-update-gotify-token`
+and enter the application token as the only line.
+Stage the ciphertext, run `just rekey`, and stage the resulting encrypted files for
+`note`, `loem`, and `rpi3`. Repeat when rotating the token.
+
+Without the encrypted source or a registered host key, the updater reads the token
+from `/var/lib/nix-auto-update/gotify-token` (root-owned, mode `0600`). This applies
+to `gce-automation` until its host identity is registered. Missing credentials leave
+automatic updates working and produce a journal warning after activation.

@@ -12,6 +12,7 @@
       ciEnable = sys.config.services.nixAutoUpdate.ci.enable;
       ciRequiredContexts = sys.config.services.nixAutoUpdate.ci.requiredContexts;
       onCalendar = sys.config.services.nixAutoUpdate.onCalendar;
+      gotifyToken = sys.config.age.secrets.nix-auto-update-gotify-token.path or null;
       legacyAutoUpgrade = sys.config.system.autoUpgrade.enable;
       homeManager = {
         enable = sys.config.services.nixAutoUpdate.homeManager.enable;
@@ -52,6 +53,10 @@ in
     jq -e '.hosts.note.ciRequiredContexts | any(. == "Validate / NixOS note toplevel (push)") and any(. == "Validate / Home Manager lotus@note activation (push)")' summary.json
     jq -e '.hosts.loem.ciRequiredContexts | any(. == "Validate / NixOS loem toplevel (push)")' summary.json
     jq -e '.hosts.rpi3.ciRequiredContexts | any(. == "Validate / rpi3 toplevel (push)")' summary.json
+
+    for host in note loem rpi3; do
+      jq -e --arg host "$host" '.hosts[$host].gotifyToken == "/run/agenix/nix-auto-update-gotify-token"' summary.json
+    done
 
     # Only note uses standalone Home Manager coupled to the system updater.
     jq -e '

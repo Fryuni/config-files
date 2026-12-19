@@ -35,9 +35,18 @@ class MockCIServer:
     def __init__(self) -> None:
         self.responses: dict[str, tuple[int, Any]] = {}
         self.requests: list[str] = []
+        self.notifications: list[dict[str, Any]] = []
         parent = self
 
         class Handler(http.server.BaseHTTPRequestHandler):
+            def do_POST(self) -> None:  # noqa: N802
+                if self.path != "/message" or self.headers.get("X-Gotify-Key") != "test-token":
+                    self.send_error(403)
+                    return
+                parent.notifications.append(json.loads(self.rfile.read(int(self.headers["Content-Length"]))))
+                self.send_response(200)
+                self.end_headers()
+
             def do_GET(self) -> None:  # noqa: N802
                 parent.requests.append(self.path)
                 status_code, payload = parent.responses.get(
@@ -100,6 +109,8 @@ class NixAutoUpdateRuntimeTest(unittest.TestCase):
         self._setup_git_repo()
 
         self.ci_server = MockCIServer()
+        self.token_file = self.tmp / "gotify-token"
+        self.token_file.write_text("test-token\n")
 
     def tearDown(self) -> None:
         self.ci_server.close()
@@ -250,6 +261,8 @@ os.execvp(cmd[0], cmd)
         return {
             "repoUrl": f"file://{self.origin}",
             "branch": "main",
+            "gotifyUrl": f"http://127.0.0.1:{self.ci_server.port}",
+            "gotifyTokenFile": str(self.token_file),
             "flakeAttr": "note" if with_hm else "loem",
             "stateDir": str(self.state_dir),
             "systemCurrentRevisionFile": str(self.current_rev_file),
@@ -295,6 +308,11 @@ os.execvp(cmd[0], cmd)
 
         rc = runner.run_auto_update(self._config())
         self.assertEqual(rc, 0)
+        self.assertEqual(self.ci_server.notifications, [{
+            "title": "loem updated",
+            "message": f"NixOS applied main @ {self.c3[:10]}",
+            "priority": 5,
+        }])
 
         cmds = self._commands()
         self.assertEqual([c["cmd"] for c in cmds], ["nix", "nix-env", "switch-to-configuration"])
@@ -315,12 +333,21 @@ os.execvp(cmd[0], cmd)
         self.assertEqual(rc, 0)
         self.assertEqual([c["cmd"] for c in self._commands()], ["nix", "nix-env", "switch-to-configuration"])
 
+    def test_gotify_rejection_does_not_fail_update(self) -> None:
+        self._write_rev(self.current_rev_file, self.c2)
+        self._write_rev(self.profile_rev_file, self.c2)
+        self.token_file.write_text("rejected")
+        self.assertEqual(runner.run_auto_update(self._config()), 0)
+        self.assertEqual(self._commands()[-1]["cmd"], "switch-to-configuration")
+        self.assertEqual(self.ci_server.notifications, [])
+
     def test_noop_when_already_at_tip(self) -> None:
         self._write_rev(self.current_rev_file, self.c3)
         self._write_rev(self.profile_rev_file, self.c3)
 
         rc = runner.run_auto_update(self._config())
         self.assertEqual(rc, 0)
+        self.assertEqual(self.ci_server.notifications, [])
         self.assertEqual(self._commands(), [])
         self.assertEqual(self.ci_server.requests, [])
 
@@ -375,6 +402,8 @@ os.execvp(cmd[0], cmd)
         self.fail_switch_flag.write_text("fail", encoding="utf-8")
         with self.assertRaises(subprocess.CalledProcessError):
             runner.run_auto_update(self._config(with_hm=True))
+
+        self.assertEqual(self.ci_server.notifications, [])
 
         # Profile was updated to c3, current stayed at c2, HM did not activate, and pending marker remains.
         self.assertEqual(json.loads(self.profile_rev_file.read_text())["rev"], self.c3)
@@ -455,6 +484,8 @@ os.execvp(cmd[0], cmd)
         finally:
             os.umask(prev_umask)
         self.assertEqual(rc, 0)
+        self.assertEqual(len(self.ci_server.notifications), 1)
+        self.assertIn("NixOS and Home Manager", self.ci_server.notifications[0]["message"])
 
         cmds = self._commands()
         self.assertEqual(
@@ -494,6 +525,7 @@ os.execvp(cmd[0], cmd)
 
         rc = runner.run_auto_update(self._config(with_hm=True))
         self.assertEqual(rc, 0)
+        self.assertEqual(self.ci_server.notifications[0]["message"], f"Home Manager applied main @ {self.c3[:10]}")
         self.assertEqual([c["cmd"] for c in self._commands()], ["nix", "hm-activate"])
 
     def test_aborts_activation_if_system_becomes_dirty_during_build(self) -> None:
@@ -512,6 +544,20 @@ os.execvp(cmd[0], cmd)
         # Builds ran, but NEITHER system nor HM activation executed.
         self.assertEqual([c["cmd"] for c in self._commands()], ["nix", "nix"])
 
+    def test_notifies_only_nixos_when_home_activation_fails(self) -> None:
+        self._write_rev(self.current_rev_file, self.c2)
+        self._write_rev(self.profile_rev_file, self.c2)
+        self._write_rev(self.hm_rev_file, self.c2)
+        with (self.fake_hm_out / "activate").open("a") as script:
+            script.write("sys.exit(42)\n")
+
+        with self.assertRaises(subprocess.CalledProcessError) as failure:
+            runner.run_auto_update(self._config(with_hm=True))
+
+        self.assertEqual(failure.exception.returncode, 42)
+        self.assertEqual(len(self.ci_server.notifications), 1)
+        self.assertEqual(self.ci_server.notifications[0]["message"], f"NixOS applied main @ {self.c3[:10]}")
+
     def test_aborts_hm_activation_if_hm_changes_during_system_switch(self) -> None:
         self._write_rev(self.current_rev_file, self.c2)
         self._write_rev(self.profile_rev_file, self.c2)
@@ -525,6 +571,7 @@ os.execvp(cmd[0], cmd)
 
         rc = runner.run_auto_update(self._config(with_hm=True))
         self.assertEqual(rc, 0)
+        self.assertEqual(self.ci_server.notifications[0]["message"], f"NixOS applied main @ {self.c3[:10]}")
         self.assertEqual(
             [c["cmd"] for c in self._commands()],
             ["nix", "nix", "nix-env", "switch-to-configuration"],
@@ -605,6 +652,7 @@ os.execvp(cmd[0], cmd)
 
         rc = runner.run_auto_update(self._config(), dry_run=True)
         self.assertEqual(rc, 0)
+        self.assertEqual(self.ci_server.notifications, [])
         self.assertEqual(self._commands(), [])
         self.assertEqual(len(self.ci_server.requests), 1)
 

@@ -10,6 +10,9 @@
   cfg = config.services.nixAutoUpdate;
   stateDirectory = "/var/lib/nix-auto-update";
 
+  gotifySource = ../../secrets + "/nix-auto-update-gotify-token";
+  hostKey = ../../secrets/host-keys + "/${config.networking.hostName}.pub";
+
   nixPkg = config.nix.package;
 
   runtimePath = lib.makeBinPath (with pkgs; [
@@ -31,6 +34,8 @@
   configData = {
     inherit (cfg) repoUrl branch flakeAttr;
     stateDir = stateDirectory;
+    gotifyUrl = "https://gotify.vps1.fryuni.dev";
+    gotifyTokenFile = config.age.secrets.nix-auto-update-gotify-token.path or "${stateDirectory}/gotify-token";
     systemCurrentRevisionFile = "/run/current-system/etc/nix-auto-update/revision.json";
     systemProfileRevisionFile = "/nix/var/nix/profiles/system/etc/nix-auto-update/revision.json";
     systemProfilePath = "/nix/var/nix/profiles/system";
@@ -216,6 +221,11 @@ in {
           message = "services.nixAutoUpdate.homeManager.user (${cfg.homeManager.user}) must have an explicit numeric uid";
         }
       ];
+
+      age.secrets.nix-auto-update-gotify-token =
+        mkIf
+        (builtins.pathExists gotifySource && builtins.pathExists hostKey)
+        {rekeyFile = gotifySource;};
 
       services.machineBackups.inventory.classifiedRegenerable = [
         {

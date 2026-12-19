@@ -112,7 +112,9 @@ metadata in `~/.config/nix-auto-update/revision.json`. A host only updates when 
 generation (active system, boot profile, and on `note` standalone Home Manager) is a clean
 ancestor of `main` and Forgejo CI reports a passing commit status on `main`. Testing a dirty build
 or unmerged branch locally pauses automatic updates (for both NixOS and Home Manager on `note`)
-until switched back to `main`. See [automatic updates](docs/maintenance.md#automatic-updates).
+until switched back to `main`. After activation, devices with a [configured Gotify token](docs/secrets.md#automatic-update-notifications)
+send one alert with their name, the commit, and which configurations they applied.
+See [automatic updates](docs/maintenance.md#automatic-updates).
 
 ## Configurations
 

@@ -12,7 +12,13 @@
       inherit pkgs;
       modules = [
         nixAutoUpdateModule
-        {options.services.machineBackups = import ../common/backups/options.nix {inherit lib;};}
+        {
+          options.services.machineBackups = import ../common/backups/options.nix {inherit lib;};
+          options.age.secrets = lib.mkOption {
+            type = lib.types.attrsOf lib.types.anything;
+            default = {};
+          };
+        }
         {
           system.stateVersion = "26.05";
           networking.hostName = "fixture-host";
@@ -152,6 +158,8 @@ in
     jq -e '.enabledClean.regenerablePaths | any(. == "/var/lib/nix-auto-update")' summary.json
 
     jq -e '(.enabledClean.configFile | fromjson) | .flakeAttr == "loem" and .branch == "main" and .ci.enable == true and .homeManager == null' summary.json
+
+    jq -e '(.enabledClean.configFile | fromjson).gotifyTokenFile == "/var/lib/nix-auto-update/gotify-token"' summary.json
 
     # Dirty notebook config marks dirty=true and wires standalone Home Manager details.
     jq -e '.enabledNotebookDirty.configurationRevision == null' summary.json

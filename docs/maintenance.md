@@ -170,6 +170,10 @@ and `Persistent = true`).
   match `.forgejo/workflows/validate.yml` shallow checkouts and maximize binary cache hits
   from `https://nix-cache.fryuni.dev`. On `note`, both NixOS and Home Manager are pre-built
   before either is activated.
+- Each run that activates NixOS or Home Manager sends one Gotify notification with the
+  device name, branch, short commit SHA, and successful activations. If Home Manager fails
+  or is skipped after NixOS succeeds, the alert lists only NixOS. Delivery failures are
+  logged without retrying or failing the update. See [Gotify setup](secrets.md#automatic-update-notifications).
 - Inspect status or run manually with:
 
 ```bash

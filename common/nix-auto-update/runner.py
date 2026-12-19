@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import argparse
 import fcntl
+import http.client
 import json
 import os
 import re
@@ -363,6 +364,28 @@ def apply_system(
     clear_pending_system_switch(state_dir)
 
 
+def notify_update(config: dict[str, Any], rev: str, applied: list[str]) -> None:
+    try:
+        token = Path(config["gotifyTokenFile"]).read_text().strip()
+        if not token:
+            raise ValueError("Empty Gotify token")
+        payload = {
+            "title": f"{config['flakeAttr']} updated",
+            "message": f"{' and '.join(applied)} applied {config['branch']} @ {rev[:10]}",
+            "priority": 5,
+        }
+        request = urllib.request.Request(
+            config["gotifyUrl"] + "/message",
+            data=json.dumps(payload).encode(),
+            headers={"Content-Type": "application/json"},
+        )
+        request.add_unredirected_header("X-Gotify-Key", token)
+        with urllib.request.urlopen(request, timeout=10):
+            pass
+    except (OSError, ValueError, http.client.HTTPException) as exc:
+        log(f"Gotify notification failed ({type(exc).__name__})")
+
+
 def run_auto_update(config: dict[str, Any], *, dry_run: bool = False) -> int:
     state_dir = Path(config["stateDir"])
     state_dir.mkdir(parents=True, exist_ok=True)
@@ -462,6 +485,7 @@ def run_auto_update(config: dict[str, Any], *, dry_run: bool = False) -> int:
         flake_uri = f"git+{repo_url}?rev={target_rev}&shallow=1"
         nix_bin = str(commands["nix"])
         build_tmpdir = tempfile.mkdtemp(prefix="nix-auto-update-build-")
+        applied: list[str] = []
         system_out: Path | None = None
         hm_out: Path | None = None
 
@@ -528,6 +552,7 @@ def run_auto_update(config: dict[str, Any], *, dry_run: bool = False) -> int:
                     system_out,
                     base_env,
                 )
+                applied.append("NixOS")
 
             if need_hm and hm_cfg is not None and hm_out is not None:
                 # Re-verify all tracked revisions (Home Manager, active system,
@@ -567,11 +592,14 @@ def run_auto_update(config: dict[str, Any], *, dry_run: bool = False) -> int:
                     [activate_script],
                     extra_env={"HOME_MANAGER_BACKUP_EXT": backup_ext},
                 )
+                applied.append("Home Manager")
 
             log(f"auto-update complete at {target_rev}")
             return 0
         finally:
             shutil.rmtree(build_tmpdir, ignore_errors=True)
+            if applied:
+                notify_update(config, target_rev, applied)
 
 
 def main(argv: list[str] | None = None) -> int:
