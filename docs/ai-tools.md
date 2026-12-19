@@ -129,6 +129,29 @@ The in-app translation editor cannot save: it writes into the read-only program 
 
 ## Hermes
 
+### Bia’s public Webapp
+
+Loem runs `bia-hermes` from the same pinned image with only `/var/lib/bia-hermes`
+mounted. It starts without Matrix or model credentials. Sign in as `bia` at
+`https://bia-bot.fryuni.dev` and configure a public model provider in the Webapp.
+Retrieve just the password with
+`agenix -d secrets/loem/bia-hermes-env | grep '^HERMES_DASHBOARD_BASIC_AUTH_PASSWORD='`.
+Keep the signing secret private. Rotate credentials using the rekey procedure below
+with `bia-hermes-env`. Loem’s service backup captures `/var/lib/bia-hermes`
+separately as `bia-hermes`, using online SQLite exports while the gateway runs.
+The backup includes Bia’s conversations and provider credentials.
+
+Pulumi attaches the proxied DNS record to Loem's existing tunnel. Cloudflared
+connects to `172.30.91.2:9120` directly from the bridge gateway. Docker publishes
+no port. Before each start, `docker-bia-hermes.service` installs
+`servers/loem/bia-hermes.nft`. It allows replies to the host and outbound public
+IPv4 via `enp0s31f6`. The bridge blocks connections to the host, private networks,
+other containers and Tailnet routes. Run `tests/bia-hermes-network.sh` as root
+with nft, ip, ping and util-linux available to exercise the policy in disposable
+network namespaces.
+
+### Personal gateway
+
 `servers/loem/hermes.nix` runs the [Hermes Agent](https://hermesagent.com/docs/user-guide/docker)
 messaging gateway (`gateway run`) on `loem` as the `hermes` Docker container through
 `virtualisation.oci-containers`, pinned by the multi-arch index digest of `:latest`.

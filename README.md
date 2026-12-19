@@ -81,7 +81,9 @@ Loem runs the Hermes Agent messaging gateway in a Docker container, using its lo
 CLIProxyAPI for models, with the Hermes Webapp at `https://hermes.loem.lferraz.dev`
 through the private Tailnet proxy behind a username and password. On Matrix it answers
 its owner as `@claw:lferraz.com`. On `note`, `send-hermes-credentials` pushes selected
-Bitwarden credentials into Hermes's vault over the authenticated Webapp gateway. See
+Bitwarden credentials into Hermes's vault over the authenticated Webapp gateway.
+Bia's separate Docker instance at `https://bia-bot.fryuni.dev` uses Loem's Cloudflare
+Tunnel, its own login, data and provider, and a bridge that blocks Tailnet access. See
 [Hermes operation](docs/ai-tools.md#hermes).
 
 Loem also serves Fava on demand at `https://fava.loem.lferraz.dev` from the

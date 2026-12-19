@@ -1,0 +1,19 @@
+destroy table inet bia_hermes
+table inet bia_hermes {
+  chain input {
+    type filter hook input priority -10; policy accept;
+    iifname "bia-hermes" ct direction reply ct state established accept
+    iifname "bia-hermes" drop
+  }
+
+  chain forward {
+    type filter hook forward priority -10; policy accept;
+    oifname "bia-hermes" ct direction reply ct state established accept
+    oifname "bia-hermes" drop
+
+    # Only public IPv4 via Loem's uplink, even when Tailscale installs subnet routes.
+    iifname "bia-hermes" ip daddr { 0.0.0.0/8, 10.0.0.0/8, 100.64.0.0/10, 127.0.0.0/8, 169.254.0.0/16, 172.16.0.0/12, 192.168.0.0/16, 224.0.0.0/3 } drop
+    iifname "bia-hermes" oifname "enp0s31f6" meta nfproto ipv4 accept
+    iifname "bia-hermes" drop
+  }
+}
