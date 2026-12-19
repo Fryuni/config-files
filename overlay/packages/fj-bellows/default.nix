@@ -9,8 +9,8 @@ buildGoModule {
     domain = "git.fryuni.dev";
     owner = "Fryuni";
     repo = "fj-bellows";
-    rev = "bc532f25a1969912fa17cac18d6d7ba01beeb3ad";
-    hash = "sha256-fFwf8HNFnAjsCmfPnOvtZK39SBzlvwGVhJx2r7aedIU=";
+    rev = "bc34c2f13b67bb675a0813ef805b34ac6cfaebcf";
+    hash = "sha256-48o2Q1c/5pwNxocOlM5juYytFuvgSA2Pi+pc053w60Y=";
   };
   vendorHash = "sha256-V61pcbbfulVoz6JvtCdKkXE9K9q3D6KvF3G3fyBEQoc=";
   subPackages = ["cmd/fj-bellows"];

@@ -43,6 +43,8 @@
 
   # Bellows appends the Forgejo tunnel address at dispatch time.
   environment.etc.hosts.mode = "0644";
+  # IPv4LL routes on Docker interfaces divert GCE DNS and metadata at 169.254.169.254.
+  networking.dhcpcd.denyInterfaces = ["veth*" "docker*" "br-*"];
   networking.firewall.enable = true;
   security.googleOsLogin.enable = lib.mkForce false;
   users = {

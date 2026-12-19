@@ -33,7 +33,7 @@
             "ubuntu-latest:${ubuntu}"
           ];
       };
-      scale.max = 1;
+      scale.max = 8;
       ssh.private_key_file = "/run/${name}/id_ed25519";
       worker = {
         controller_script = ''

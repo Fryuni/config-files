@@ -3,8 +3,9 @@
 ## Personal Forgejo on loem
 
 [The six Bellows services](fj-bellows.nix) follow the instance-wide queue at
-`git.fryuni.dev`. Each pool starts at zero and allows one concurrent job. Give
-a workflow one of these `runs-on` labels to run on the NixOS host.
+`git.fryuni.dev`. Each pool scales from zero to eight single-use VMs, for up
+to 48 across all pools. Each job gets its own VM. Jobs beyond a pool's limit
+wait for capacity in that pool. Choose a `runs-on` label for the NixOS host.
 
 | Cores | x86-64 (Tau T2D) | ARM64 (Tau T2A) |
 | --- | --- | --- |
