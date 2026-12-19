@@ -25,12 +25,6 @@
   enabledRunners = lib.filterAttrs (_: instance: instance.enable) config.services.forgejo-runner.instances;
 in {
   age.secrets = {
-    self-actions-token = {
-      rekeyFile = ../../secrets/loem/self-forgejo-actions-runner-token;
-      owner = "root";
-      group = "root";
-      mode = "0400";
-    };
     codeberg-actions-token = {
       rekeyFile = ../../secrets/loem/codeberg-forgejo-actions-runner-token;
       owner = "root";
@@ -83,11 +77,6 @@ in {
   services.cfTunnel.ingress.${domain} = "http://localhost:${toString httpPort}";
 
   systemd.services = {
-    forgejo-runner-self = {
-      requires = ["forgejo.service"];
-      after = ["forgejo.service"];
-      wants = ["docker.service"];
-    };
     forgejo-runner-codeberg = {
       wants = ["docker.service"];
     };
@@ -99,25 +88,6 @@ in {
   services.forgejo-runner = {
     package = pkgs.forgejo-runner;
     instances = {
-      self = {
-        enable = true;
-        settings = lib.mkMerge [
-          (runnerSettings "self")
-          {
-            runner.labels = [
-              "ubuntu-latest:docker://ghcr.io/catthehacker/ubuntu:act-24.04"
-              "docker:docker://ghcr.io/catthehacker/ubuntu:act-24.04"
-              "nix:host"
-            ];
-            server.connections.self = {
-              url = "https://${domain}/";
-              uuid = "ff7f3392-9270-4c04-bfb1-9daad9f1c198";
-            };
-          }
-        ];
-        secrets.server.connections.self.token_url = config.age.secrets.self-actions-token.path;
-        hostPackages = runnerHostPackages;
-      };
       codeberg = {
         enable = true;
         settings = lib.mkMerge [

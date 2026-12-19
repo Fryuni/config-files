@@ -9,7 +9,6 @@
       inherit pkgs;
       modules = [
         nixStoreCacheModule
-        {options.services.machineBackups = import ../common/backups/options.nix {inherit lib;};}
         {
           system.stateVersion = "26.05";
 
@@ -28,6 +27,11 @@
     services.prometheus.exporters.node.enable = true;
   };
   unscraped = evalModule {};
+  worker =
+    (lib.nixosSystem {
+      system = pkgs.stdenv.hostPlatform.system;
+      modules = [../servers/fj-bellows-image.nix];
+    }).config;
 
   scrapedCfg = scraped.config;
   unscrapedCfg = unscraped.config;
@@ -35,6 +39,12 @@
   metricsTimer = scrapedCfg.systemd.timers.nix-store-cache-metrics;
 
   configJson = builtins.toJSON {
+    worker = {
+      inherit (worker.nix.settings) substituters;
+      hasUploadHook = worker.nix.settings ? post-build-hook;
+      inherit (worker.systemd.services.nix-store-cache-upload) wantedBy;
+      inherit (worker.systemd.services.nix-daemon.unitConfig) ConditionPathExists;
+    };
     scraped = {
       inherit (scrapedCfg.services.nixStoreCache) metrics;
       exporterFlags = scrapedCfg.services.prometheus.exporters.node.extraFlags;
@@ -59,6 +69,10 @@ in
     expireCommand = scrapedCfg.systemd.services.nix-store-cache-expire.serviceConfig.ExecStart;
   } ''
     printf '%s\n' "$configJson" > config.json
+
+    jq -e '.worker.substituters | index("https://nix-cache.fryuni.dev") != null' config.json
+    jq -e '.worker.hasUploadHook and .worker.wantedBy == []' config.json
+    jq -e '.worker.ConditionPathExists == "/run/fj-bellows-cache-token"' config.json
 
     jq -e '.scraped.metrics.enable == true' config.json
     jq -e '.scraped.metrics.textfileDirectory == "/var/lib/prometheus-node-exporter/textfile"' config.json

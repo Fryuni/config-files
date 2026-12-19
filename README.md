@@ -124,6 +124,17 @@ until switched back to `main`. See [automatic updates](docs/maintenance.md#autom
 | `rpi3` | `aarch64-linux` | Raspberry Pi 3 B SD image an HTTP/SOCKS5 proxy on the tailnet |
 | `lotus@note` | `x86_64-linux` | Standalone Home Manager environment |
 
+Personal Forgejo jobs run on single-use Google Cloud Spot VMs. The flake
+exports `packages.<system>.fj-bellows-image` for `x86_64-linux` and
+`aarch64-linux`. CI validates both images on native workers for pull
+requests and publishes changed images on `main`. Each worker gets a six-hour
+Cubby token for Nix cache reads and uploads. CI and the Bellows controller
+use separate keys for the same `croct-dev` service account. Raspberry Pi
+validation runs on ARM64. See the
+[runner labels and first deployment](servers/loem/forgejo-actions.md) for
+cloud setup, credentials and initial image seeding. Codeberg and git.gay
+still run locally on `loem`.
+
 ## Working with the configuration
 
 Use Nix with flakes enabled and direnv; the repository's `.envrc` loads the flake

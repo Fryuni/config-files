@@ -16,20 +16,27 @@ concurrency:
 jobs:
   build:
     name: "${{ matrix.name }}"
-    runs-on: nix
+    runs-on: ${{ matrix.runner }}
     strategy:
       fail-fast: false
       matrix:
         include:
           - name: NixOS note toplevel
+            runner: gce-x86-8
             attr: .#nixosConfigurations.note.config.system.build.toplevel
           - name: NixOS loem toplevel
+            runner: gce-x86-8
+            image: x86_64-linux
             attr: .#nixosConfigurations.loem.config.system.build.toplevel
           - name: rpi3 toplevel
+            runner: gce-arm64-8
+            image: aarch64-linux
             attr: .#nixosConfigurations.rpi3.config.system.build.toplevel
           - name: Home Manager lotus@note activation
+            runner: gce-x86-8
             attr: .#homeConfigurations."lotus@note".activationPackage
           - name: Flake checks (x86_64-linux)
+            runner: gce-x86-8
             attr: checks
     steps:
       - name: Checkout
@@ -43,9 +50,15 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.READ_ONLY_GITHUB_TOKEN }}
         run: |
-          out="$(nix build --no-link --print-out-paths ${{ matrix.flags }} "${{ matrix.attr }}")"
+          out="$(nix build --no-link --print-out-paths "${{ matrix.attr }}")"
           echo "$out"
           echo "out=$out" >> "$GITHUB_OUTPUT"
+
+      - name: Validate native runner image
+        if: github.event_name == 'pull_request' && matrix.image
+        run: |
+          image="$(nix build --no-link --print-out-paths '.#packages.${{ matrix.image }}.fj-bellows-image')"
+          tar -tzf "$image"/*.raw.tar.gz | grep -Fx disk.raw
 
       # Informational: a broken base branch or a read-only fork token must not fail the PR.
       - name: Compare with base branch
@@ -67,7 +80,7 @@ jobs:
           base="$(git ls-remote "$REPO_URL" "refs/heads/$BASE_REF" | cut -f1)"
           # Shallow like actions/checkout, so revCount is absent on both sides and the
           # paths match the base branch's own CI builds.
-          OLD_OUT="$(nix build --no-link --print-out-paths ${{ matrix.flags }} "git+$REPO_URL?rev=$base&shallow=1${ATTR#.}")"
+          OLD_OUT="$(nix build --no-link --print-out-paths "git+$REPO_URL?rev=$base&shallow=1${ATTR#.}")"
           export OLD_OUT
           nix shell nixpkgs#dix nixpkgs#curl nixpkgs#jq nixpkgs#diffutils nixpkgs#findutils nixpkgs#gnugrep --command bash -euo pipefail <<'EOF'
           marker="<!-- closure-diff: $TITLE -->"

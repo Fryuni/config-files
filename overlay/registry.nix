@@ -55,6 +55,8 @@
     };
   };
 
+  fj-bellows.package = ./packages/fj-bellows;
+
   # The fork carries upstream's backport tags, so nix-update's branch mode
   # would take the version prefix from whichever release line tagged last.
   forgejo = {

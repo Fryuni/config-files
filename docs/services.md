@@ -12,13 +12,13 @@ source of truth for the full service configuration.
 service, with repositories and LFS data persisted under `/var/lib/forgejo`. Forgejo
 listens only on loopback: the existing Cloudflare Tunnel publishes HTTPS at
 `git.fryuni.dev`, while Tailscale Serve exposes only the built-in SSH service as
-`git.rudd-agama.ts.net:22` inside the Tailnet. The same module continues to run the
-independent Forgejo Actions runners registered with the local Forgejo, Codeberg, and
-git.gay, configured through the first-party nixpkgs `services.forgejo-runner` module.
+`git.rudd-agama.ts.net:22` inside the Tailnet. For the personal instance,
+`servers/loem/fj-bellows.nix` polls the queue on loem and dispatches each job to
+a fresh NixOS Spot VM in Google Cloud. The six pools cover x86-64 and ARM64
+with 8, 16, or 32 cores.
 
-All three Actions runners expose `nix:host` for workflows using `runs-on: nix`. They
-share an explicit host package list that puts Nix and the workflow tools on each runner
-service's PATH; host jobs use the host Nix daemon and store.
+Codeberg and git.gay keep their independent local `services.forgejo-runner`
+instances. Their `nix:host` jobs use loem's Nix daemon and store.
 
 The `pkgs.forgejo` overlay builds both the server and frontend from
 [Fryuni's fork](https://git.fryuni.dev/Fryuni/forgejo), pinned to a commit on its

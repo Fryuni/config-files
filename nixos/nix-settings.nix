@@ -4,7 +4,7 @@
   ...
 }: {
   imports = [
-    ./modules/nix-store-cache.nix
+    ./cubby.nix
   ];
 
   age.secrets.nix-access-tokens.rekeyFile = ../secrets/nix-access-tokens;
@@ -15,11 +15,14 @@
     owner = "root";
     group = "root";
   };
-  services.nixStoreCache = {
-    enable = true;
-    endpoint = "https://nix-cache.fryuni.dev";
-    tokenFile = config.age.secrets.nix-store-cache-token.path;
-  };
+  services.nixStoreCache.tokenFile = config.age.secrets.nix-store-cache-token.path;
+
+  services.machineBackups.inventory.classifiedRegenerable = [
+    {
+      path = "/var/lib/nix-store-cache";
+      reason = "Nix cache upload counters and pending upload queue are rebuildable package-cache metadata.";
+    }
+  ];
 
   nix.extraOptions = let
     secrets = config.age.secrets or {};
@@ -51,7 +54,6 @@
       "https://vicinae.cachix.org"
     ];
     trusted-public-keys = [
-      "cubby-17bc3f6008:JMUmCk66H+G5s8997FRIkFSBY3tHRrqdV443N7E++cA="
       "nix-shell.cachix.org-1:kat3KoRVbilxA6TkXEtTN9IfD4JhsQp1TPUHg652Mwc="
       "nix-gaming.cachix.org-1:nbjlureqMbRAxR1gJ/f3hxemL9svXaZF/Ees8vCUUs4="
       "nix-community.cachix.org-1:mB9FSh9qf2dCimDSUo8Zy7bkq5CX+/rkCWyvRCYg3Fs="

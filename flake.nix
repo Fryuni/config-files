@@ -281,7 +281,16 @@
       # Family entries dispatch updates but do not name individual packages.
       packageEntries = nixpkgs.lib.filterAttrs (_: entry: !(entry.isFamily or false)) registry;
     in {
-      packages = builtins.mapAttrs (name: _: pkgs.${name}) packageEntries;
+      packages =
+        builtins.mapAttrs (name: _: pkgs.${name}) packageEntries
+        // nixpkgs.lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
+          # Native images have no host secrets or workstation overlays.
+          fj-bellows-image =
+            (nixpkgs.lib.nixosSystem {
+              inherit system;
+              modules = [./servers/fj-bellows-image.nix];
+            }).config.system.build.runnerImage;
+        };
       legacyPackages = pkgs;
 
       formatter = pkgs.alejandra;
@@ -292,6 +301,10 @@
 
       checks =
         nixpkgs.lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
+          runner-image-publisher = pkgs.runCommand "runner-image-publisher-check" {} ''
+            bash ${./tests/publish-runner-image.sh} ${./.forgejo/publish-runner-image.sh}
+            touch $out
+          '';
           nix-output-monitor = let
             # A readable derivation for nom, without importing a full build closure.
             buildFixture = builtins.derivation {

@@ -126,12 +126,15 @@ The main exported outputs are:
   composed from `./servers/rpi3`.
 - `homeConfigurations."lotus@note"` — Home Manager configuration for the `lotus` user on
   `note`, composed from `./nix-home` and `./nix-home/notebook.nix`.
-- `packages` — individual packages from `overlay/registry.nix`, selected from the final
+- `packages.<system>.fj-bellows-image` — native x86_64-linux and aarch64-linux
+  GCE worker images from `servers/fj-bellows-image.nix`. These use upstream
+  nixpkgs directly and omit the persistent hosts' secrets and overlays.
+- Other `packages` — individual packages from `overlay/registry.nix`, selected from the final
   overlaid package set by registry name. Specialized families marked `isFamily = true`
   stay in `legacyPackages`.
 - `legacyPackages` — the full nixpkgs package set for supported systems, including
   overlays, channel overlays, and specialized package families.
-- `checks` — Linux checks for selected reusable NixOS modules and the Vite+ updater.
+- `checks` — Linux checks for selected reusable NixOS modules, the runner image publisher and the Vite+ updater.
 - `templates` — project starters for `nix flake init`: `basic`, `convex`,
   `spacetimedb`, and `spacetimedb-sveltekit`.
 - `formatter` — the repository Nix formatter.

@@ -86,7 +86,7 @@ building a new image or deploying.
   passes to the container. See [Hermes](ai-tools.md#hermes) for editing and rotation.
 - [Shared Nix cache](nix-store-cache.md#credential-maintenance) covers the cache write
   token and daemon credentials.
-- [Forgejo Actions runners](../servers/loem/forgejo-actions.md) covers runner UUIDs and
-  token rotation.
+- [Forgejo Actions runners](../servers/loem/forgejo-actions.md) covers the Bellows API token,
+  GCE controller and publisher credentials, and local runner token rotation.
 - [GitHub Actions runners](../servers/loem/github-actions.md#credentials-and-first-deployment)
   covers agenix credentials and bootstrap token files.

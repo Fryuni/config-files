@@ -1,0 +1,45 @@
+name: Publish Forgejo runner images
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: runner-images
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x86
+            system: x86_64-linux
+            runner: gce-x86-8
+          - arch: arm64
+            system: aarch64-linux
+            runner: gce-arm64-8
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Publish changed image
+        env:
+          CLOUDSDK_CORE_PROJECT: ${{ vars.GCE_PROJECT }}
+          GCE_IMAGE_BUCKET: ${{ vars.GCE_IMAGE_BUCKET }}
+          GCE_IMAGE_CREDENTIALS: ${{ secrets.GCE_IMAGE_CREDENTIALS }}
+          GITHUB_TOKEN: ${{ secrets.READ_ONLY_GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          CLOUDSDK_CONFIG="$(mktemp -d)"
+          export CLOUDSDK_CONFIG
+          trap 'rm -rf "$CLOUDSDK_CONFIG"' EXIT
+          export CLOUDSDK_AUTH_CREDENTIAL_FILE_OVERRIDE="$CLOUDSDK_CONFIG/publisher.json"
+          printf '%s' "${GCE_IMAGE_CREDENTIALS:?Missing publisher credentials}" > "$CLOUDSDK_AUTH_CREDENTIAL_FILE_OVERRIDE"
+          unset GCE_IMAGE_CREDENTIALS
+          nix shell '.#legacyPackages.${{ matrix.system }}.google-cloud-sdk' \
+            --command bash .forgejo/publish-runner-image.sh "${{ matrix.arch }}"

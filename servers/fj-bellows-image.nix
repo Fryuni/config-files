@@ -1,0 +1,83 @@
+{
+  config,
+  lib,
+  modulesPath,
+  pkgs,
+  ...
+}: {
+  imports = [
+    "${modulesPath}/virtualisation/google-compute-image.nix"
+    ../nixos/cubby.nix
+  ];
+
+  system.stateVersion = "26.05";
+  virtualisation = {
+    googleComputeImage = {
+      efi = true;
+      compressionLevel = 1;
+    };
+    diskSize = 12288;
+    docker.enable = true;
+  };
+  # Spot workers have no nested KVM. vmTools' QEMU falls back to TCG.
+  system.build.runnerImage = lib.overrideDerivation config.system.build.googleComputeImage (_: {
+    requiredSystemFeatures = [];
+  });
+
+  boot.kernelModules = ["gve"];
+  nix.settings.experimental-features = ["nix-command" "flakes"];
+  services.nixStoreCache = {
+    tokenFile = "/run/fj-bellows-cache-token";
+    uploadConcurrency = 4;
+    retryDelaySeconds = 15;
+  };
+  programs.nix-ld.enable = true;
+  environment.systemPackages = with pkgs; [
+    forgejo-runner
+    gitMinimal
+    nodejs
+    wget
+    curl
+    jq
+  ];
+
+  # Bellows appends the Forgejo tunnel address at dispatch time.
+  environment.etc.hosts.mode = "0644";
+  networking.firewall.enable = true;
+  security.googleOsLogin.enable = lib.mkForce false;
+  users = {
+    mutableUsers = false;
+    # The only authorized key arrives via instance metadata at boot.
+    allowNoPasswordLogin = true;
+    users.root.hashedPassword = "!";
+  };
+  services.openssh = {
+    generateHostKeys = false;
+    hostKeys = [
+      {
+        type = "ed25519";
+        path = "/run/fj-host-key";
+      }
+    ];
+    authorizedKeysFiles = lib.mkForce ["/run/fj-authorized-key"];
+    settings.KbdInteractiveAuthentication = false;
+  };
+  systemd.services = {
+    # Bellows starts these after delivering the per-job token.
+    nix-store-cache-upload.wantedBy = lib.mkForce [];
+    nix-daemon.unitConfig.ConditionPathExists = config.services.nixStoreCache.tokenFile;
+    sshd = {
+      wants = ["network-online.target"];
+      requires = ["docker.service"];
+      after = ["network-online.target" "docker.service"];
+      preStart = ''
+        umask 077
+        for key in fj-host-key fj-authorized-key; do
+          ${pkgs.curl}/bin/curl -fsS --retry 10 --retry-all-errors -H 'Metadata-Flavor: Google' \
+            "http://169.254.169.254/computeMetadata/v1/instance/attributes/$key" -o "/run/$key"
+        done
+        touch /run/fj-bellows-ready
+      '';
+    };
+  };
+}

@@ -100,14 +100,20 @@ to a chosen release, such as Hollama, stay out.
 
 ## Continuous integration
 
-Forgejo Actions automate maintenance on the self-hosted Nix runner. The workflows live
-in `.forgejo/workflows/validate.yml` and `.forgejo/workflows/update.yml`.
+Forgejo Actions automate maintenance on ephemeral NixOS runners. The workflows live
+in `.forgejo/workflows/`.
 
-- Pull requests and pushes to `main` build the `note` and `loem` NixOS configurations,
-  the `rpi3` SD image (natively, through the runner host's aarch64 binfmt emulation),
+- `runner-images.yml` checks both [runner image families](../servers/loem/forgejo-actions.md)
+  on every push to `main` and publishes only changed Nix outputs. The
+  `runner-image-publisher` flake check exercises publication and cleanup offline.
+
+- Pull requests and pushes to `main` build the `rpi3` NixOS toplevel on
+  `gce-arm64-8`. The `gce-x86-8` pool builds the `note` and `loem` NixOS configurations,
   the `lotus@note` Home Manager generation, and all `x86_64-linux` flake checks,
   including reusable-module checks and offline Vite+ updater regression tests. The
   workflow currently omits `gce-automation`.
+- On pull requests, the `loem` and `rpi3` jobs also build the native worker image
+  and verify that the archive contains `disk.raw` without using GCP credentials.
 - On pull requests, each configuration job also builds the same output from the current
   tip of the base branch (fetched shallowly by revision, like `actions/checkout`, so the
   paths match the branch's own CI builds) and keeps one PR comment per configuration up to date. The

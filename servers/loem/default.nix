@@ -15,6 +15,7 @@
     ./docker-registry.nix
     ./executor.nix
     ./fava.nix
+    ./fj-bellows.nix
     ./forgejo.nix
     ./github-actions.nix
     ./hermes.nix
