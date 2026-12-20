@@ -1,4 +1,4 @@
-#!/usr/bin/env -S nix shell -iv -k HOME me#bun me#nix me#git me#openssh me#fd me#bash me#cargo me#rustCrates.cargo-crate -c bun run
+#!/usr/bin/env -S nix shell -iv -k HOME .#bun .#nix .#git .#openssh .#fd .#bash .#cargo git+file:.?ref=HEAD#rustCrates.cargo-crate -c bun run
 
 import * as fs from "node:fs";
 import { $ } from "bun";
