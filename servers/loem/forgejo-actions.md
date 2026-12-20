@@ -30,6 +30,19 @@ can disappear mid-job. Retry interrupted jobs. Each VM has a 100 GB
 auto-deleting boot disk and a [six-hour runtime limit](https://cloud.google.com/compute/docs/instances/limit-vm-runtime)
 including boot time.
 
+### Host tools
+
+Host jobs (`gce-*` on both architectures and `nix` on x86-64) have these
+tools on `PATH`:
+
+- SQLite (`sqlite3`), DuckDB (`duckdb`) and Docker with a running daemon
+- Google Chrome (`google-chrome`), Agent Browser (`agent-browser`) and Firefox
+- Rust (rustc, Cargo, rustfmt and Clippy), a C compiler and linker, Go and Zig
+- Node.js with npm, Bun and Python 3 with pip and venv
+
+Agent Browser finds the installed Chrome without `agent-browser install`.
+The `docker` and `ubuntu-latest` labels use the container's own tools instead.
+
 ### Google Cloud access
 
 The publisher and controller share `fj-bellows@croct-dev.iam.gserviceaccount.com`.

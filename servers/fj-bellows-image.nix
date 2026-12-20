@@ -32,13 +32,33 @@
     retryDelaySeconds = 15;
   };
   programs.nix-ld.enable = true;
+  # Keep large offline manuals (notably Rust's) out of the worker image.
+  documentation.doc.enable = false;
+  nixpkgs.config.allowUnfreePackages = ["google-chrome"];
+  fonts.packages = with pkgs; [liberation_ttf];
   environment.systemPackages = with pkgs; [
     forgejo-runner
     gitMinimal
-    nodejs
     wget
     curl
     jq
+    sqlite
+    duckdb
+
+    google-chrome
+    agent-browser
+    firefox
+
+    stdenv.cc
+    rustc
+    cargo
+    rustfmt
+    clippy
+    go
+    zig
+    nodejs
+    bun
+    (python3.withPackages (ps: [ps.pip]))
   ];
 
   # Bellows appends the Forgejo tunnel address at dispatch time.

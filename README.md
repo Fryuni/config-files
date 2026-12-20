@@ -130,7 +130,9 @@ See [automatic updates](docs/maintenance.md#automatic-updates).
 
 Personal Forgejo jobs run on single-use Google Cloud Spot VMs. The flake
 exports `packages.<system>.fj-bellows-image` for `x86_64-linux` and
-`aarch64-linux`. CI validates both images on native workers for pull
+`aarch64-linux`. Both images include databases, browsers, Docker and
+[language toolchains](servers/loem/forgejo-actions.md#host-tools) for host
+jobs. CI validates both images on native workers for pull
 requests and publishes changed images on `main`. Each worker gets a six-hour
 Cubby token for Nix cache reads and uploads. CI and the Bellows controller
 use separate keys for the same `croct-dev` service account. Raspberry Pi
