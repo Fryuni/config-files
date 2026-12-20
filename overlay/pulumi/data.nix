@@ -20,8 +20,8 @@ _: {
         sha256 = "0f4mi6kfpa1ryqvyspny8bc71jk35jg4vz0z8z87jzdqcv7vjcn9";
       }
       {
-        url = "https://api.pulumi.com/releases/plugins/pulumi-resource-gitlab-v10.5.0-linux-amd64.tar.gz";
-        sha256 = "0v5s7fp24xgggsxs9h0ymx2m99798c7npmzgzxj5wbxx3j3j4jy7";
+        url = "https://api.pulumi.com/releases/plugins/pulumi-resource-gitlab-v10.6.0-linux-amd64.tar.gz";
+        sha256 = "1wa7yn34ilg3hi0ppl0plmfj1f3mzrjvcbhdxi6fvg4hji40inw1";
       }
       {
         url = "https://api.pulumi.com/releases/plugins/pulumi-resource-google-native-v0.32.0-linux-amd64.tar.gz";
