@@ -29,7 +29,9 @@ This document provides guidelines for AI coding agents working in this repositor
 
 ### Validation (Testing)
 
-No unit tests - validate by building:
+Prefer Forgejo CI (`.forgejo/workflows/validate.yml`) to build packages, configurations, and flake checks rather than building locally. For local validation, run formatting/linting and lightweight Nix evaluation (e.g., `nix eval` or `nix flake check --no-build`).
+
+Only run local builds when necessary (e.g., resolving a derivation hash, reproducing a build failure, or when explicitly requested):
 
 ```bash
 nix run .#build              # Build home config without applying
@@ -186,7 +188,7 @@ Key inputs: `nixpkgs`, `home-manager`, `agenix`, `fenix` (Rust), `zig`, `nur`
 
 1. **Do not apply changes** - Never run `switch` commands; the user will apply changes separately
 2. **Do not commit secrets** - Files in `secrets/` are encrypted with agenix
-3. **Test builds before applying** - Use `nix run .#build` or `nix run .#os-build`
+3. **Prefer CI builds over local builds** - Let Forgejo CI build packages and configurations; avoid building packages locally unless necessary
 4. **Keep README architecture current** - When changing machine definitions, users, module composition, flake outputs, secret management shape, or validation workflows, update `README.md` in the same change so its architecture overview stays accurate
 5. **Use direnv** - The `.envrc` enables nix-direnv for this repo
 6. **Target system** - Primary target is `x86_64-linux` (note)
