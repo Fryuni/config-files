@@ -18,10 +18,10 @@ jobs:
         include:
           - arch: x86
             system: x86_64-linux
-            runner: gce-x86-8
+            runner: gce-x86-16
           - arch: arm64
             system: aarch64-linux
-            runner: gce-arm64-8
+            runner: gce-arm64-16
     runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@v6

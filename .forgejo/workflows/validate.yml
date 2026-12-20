@@ -22,21 +22,21 @@ jobs:
       matrix:
         include:
           - name: NixOS note toplevel
-            runner: gce-x86-8
+            runner: gce-x86-16
             attr: .#nixosConfigurations.note.config.system.build.toplevel
           - name: NixOS loem toplevel
-            runner: gce-x86-8
+            runner: gce-x86-16
             image: x86_64-linux
             attr: .#nixosConfigurations.loem.config.system.build.toplevel
           - name: rpi3 toplevel
-            runner: gce-arm64-8
+            runner: gce-arm64-16
             image: aarch64-linux
             attr: .#nixosConfigurations.rpi3.config.system.build.toplevel
           - name: Home Manager lotus@note activation
-            runner: gce-x86-8
+            runner: gce-x86-16
             attr: .#homeConfigurations."lotus@note".activationPackage
           - name: Flake checks (x86_64-linux)
-            runner: gce-x86-8
+            runner: gce-x86-16
             attr: checks
     steps:
       - name: Checkout

@@ -15,7 +15,7 @@ concurrency:
 
 jobs:
   update:
-    runs-on: nix
+    runs-on: gce-x86-16
     env:
       BRANCH: automation/update-dependencies
     steps:
