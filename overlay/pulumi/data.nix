@@ -1,11 +1,11 @@
 # DO NOT EDIT! This file is generated automatically by update.sh
 _: {
-  version = "3.281.0";
+  version = "3.282.0";
   pulumiPkgs = {
     x86_64-linux = [
       {
-        url = "https://get.pulumi.com/releases/sdk/pulumi-v3.281.0-linux-x64.tar.gz";
-        sha256 = "1nm853pzh75m8nvrhby32s72a0g2aw3dh666nhjjihrvli7an645";
+        url = "https://get.pulumi.com/releases/sdk/pulumi-v3.282.0-linux-x64.tar.gz";
+        sha256 = "0frz9xf7a52d3a9wj85db7cmjl7qhcd1f3ckvcrzqbzi62rzls31";
       }
       {
         url = "https://api.pulumi.com/releases/plugins/pulumi-resource-docker-v5.3.0-linux-amd64.tar.gz";
