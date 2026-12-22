@@ -782,11 +782,11 @@
         "systems": "systems_3"
       },
       "locked": {
-        "lastModified": 1797736674,
-        "narHash": "sha256-jRBy8gTIlHCpIdPLsZNrRCmvhVvZyyP/c2iMsDudTiU=",
+        "lastModified": 1797906836,
+        "narHash": "sha256-PuSKzBdUFL93Uje8HhM0R93F0eOQgzMD25Kt9PPVi7Q=",
         "ref": "main",
-        "rev": "f64ea2e4e5993912aa3c791270fbfeb06901b75e",
-        "revCount": 27005,
+        "rev": "a0f73b56e7602abe6d89565069704a482fd61518",
+        "revCount": 27009,
         "type": "git",
         "url": "https://git.fryuni.dev/Fryuni/llm-agents.nix"
       },
