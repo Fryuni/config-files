@@ -378,6 +378,10 @@
           metrics-dashboards = import ./tests/metrics-dashboards.nix {
             inherit pkgs;
           };
+          recordings = import ./tests/recordings.nix {
+            inherit pkgs;
+            inherit (nixpkgs) lib;
+          };
           send-hermes-credentials =
             pkgs.runCommand "send-hermes-credentials-check" {
               nativeBuildInputs = [pkgs.bun];

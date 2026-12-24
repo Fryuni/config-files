@@ -178,6 +178,8 @@ The `nix-output-monitor` flake check replays log events to verify compatibility
 with Determinate Nix and preserve build and download reporting.
 The `metrics-dashboards` check runs dashboard queries in a disposable VictoriaMetrics
 instance to verify collection gaps and restore evidence from another machine.
+The `recordings` check exercises the audio and screen recording toggle, status,
+clipboard, and 5-file rotation scripts using simulated capture and desktop tools.
 
 ## Project templates
 
