@@ -473,6 +473,7 @@
       copyq
       ffmpeg
       libnotify
+      playerctl
       util-linux
       xdg-utils
     ];
@@ -491,11 +492,47 @@
       pid_file="$state_dir/pid"
       started_file="$state_dir/started_at"
       output_record="$state_dir/output"
+      paused_players_file="$state_dir/paused_players"
       log_file="$state_dir/log"
       lock_file="$state_dir/lock"
 
       mkdir -p "$state_dir"
       chmod 700 "$state_dir"
+
+      pause_playing_media() {
+        local player status
+        local -A seen=()
+        local -a players=()
+
+        paused_players=()
+        mapfile -t players < <(timeout 2 playerctl -s -l </dev/null 2>/dev/null 9>&- || true)
+        for player in "''${players[@]}"; do
+          [[ -n "$player" ]] || continue
+          [[ -z "''${seen[$player]+x}" ]] || continue
+          seen[$player]=1
+
+          status="$(timeout 2 playerctl -s -p "$player" status </dev/null 2>/dev/null 9>&- || true)"
+          [[ "$status" == "Playing" ]] || continue
+
+          if timeout 2 playerctl -s -p "$player" pause </dev/null >/dev/null 2>&1 9>&-; then
+            paused_players+=("$player")
+          fi
+        done
+      }
+
+      resume_media_players() {
+        local player pid
+        local -a pids=()
+
+        for player in "$@"; do
+          [[ -n "$player" ]] || continue
+          timeout 2 playerctl -s -p "$player" play </dev/null >/dev/null 2>&1 9>&- &
+          pids+=("$!")
+        done
+        for pid in "''${pids[@]}"; do
+          wait "$pid" 2>/dev/null || true
+        done
+      }
 
       exec 9>"$lock_file"
       flock 9
@@ -529,7 +566,16 @@
           exit 1
         fi
 
-        rm -f "$pid_file" "$started_file" "$output_record"
+        paused_players=()
+        if [[ -f "$paused_players_file" ]]; then
+          mapfile -t paused_players <"$paused_players_file" 2>/dev/null || true
+        fi
+
+        rm -f "$pid_file" "$started_file" "$output_record" "$paused_players_file"
+
+        if (( ''${#paused_players[@]} > 0 )); then
+          resume_media_players "''${paused_players[@]}"
+        fi
 
         if ((stopped_gracefully == 0)); then
           if [[ -n "$output_file" && -s "$output_file" ]]; then
@@ -555,16 +601,19 @@
       fi
 
       # Clean up stale recording state while holding the lock.
-      rm -f "$pid_file" "$started_file" "$output_record"
+      rm -f "$pid_file" "$started_file" "$output_record" "$paused_players_file"
 
       output_dir="''${XDG_MUSIC_DIR:-$HOME/Music}/Recordings"
       mkdir -p "$output_dir"
       output_file="$(unique_output_path "$output_dir" mp3)"
 
       ffmpeg_pid=""
+      paused_players=()
       cleanup_unregistered_recorder() {
+        local exited=1
+        local state_failed=0
         if [[ -n "$ffmpeg_pid" ]]; then
-          local exited=1
+          state_failed=1
           if kill -0 "$ffmpeg_pid" 2>/dev/null; then
             exited=0
             kill -TERM "$ffmpeg_pid" 2>/dev/null || true
@@ -577,9 +626,21 @@
               fi
             fi
           fi
-          rm -f "$pid_file" "$started_file" "$output_record"
+          rm -f "$pid_file" "$started_file" "$output_record" "$paused_players_file"
           if ((exited == 1)); then
             wait "$ffmpeg_pid" 2>/dev/null || true
+          fi
+        else
+          rm -f "$paused_players_file"
+        fi
+
+        if (( ''${#paused_players[@]} > 0 )); then
+          resume_media_players "''${paused_players[@]}"
+          paused_players=()
+        fi
+
+        if ((state_failed == 1)); then
+          if ((exited == 1)); then
             notify critical 6000 "Audio recording failed to start" "Could not persist recorder state in $state_dir."
           else
             notify critical 6000 "Audio recording failed to start" "Could not persist state and ffmpeg (PID $ffmpeg_pid) did not exit."
@@ -587,6 +648,8 @@
         fi
       }
       trap cleanup_unregistered_recorder EXIT
+
+      pause_playing_media
 
       ffmpeg \
         -hide_banner \
@@ -611,12 +674,18 @@
         if [[ -e "$output_file" && ! -s "$output_file" ]]; then
           rm -f -- "$output_file"
         fi
+        if (( ''${#paused_players[@]} > 0 )); then
+          resume_media_players "''${paused_players[@]}"
+        fi
         err_line="$(tail -n 1 "$log_file" 2>/dev/null || true)"
         notify critical 6000 "Audio recording failed to start" "''${err_line:-See $log_file}"
         exit 1
       fi
 
       # Write metadata before atomically publishing the PID file for Polybar.
+      if (( ''${#paused_players[@]} > 0 )); then
+        write_atomic "$paused_players_file" "$(printf '%s\n' "''${paused_players[@]}")"
+      fi
       write_atomic "$started_file" "$started_at"
       write_atomic "$output_record" "$output_file"
       write_atomic "$pid_file" "$ffmpeg_pid"
