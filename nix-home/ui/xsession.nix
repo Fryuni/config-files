@@ -551,10 +551,15 @@ in {
         font-0 = "JetBrainsMono Nerd Font:style=Regular:size=14;4";
         modules-left = "i3";
         modules-center = "xwindow";
-        modules-right = "recording audio-recording pulseaudio wlan battery date";
-        tray-position = "right";
-        tray-padding = 2;
+        modules-right = "recording audio-recording pulseaudio wlan battery date tray";
         enable-ipc = true;
+      };
+
+      "module/tray" = {
+        type = "internal/tray";
+        tray-size = "16px";
+        tray-spacing = "14px";
+        format-padding = 1;
       };
 
       "module/i3" = {
