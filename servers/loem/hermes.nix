@@ -36,7 +36,7 @@ in {
 
   virtualisation.oci-containers.containers.hermes = {
     # Multi-arch index digest of :latest, re-pinned by `just update-images`.
-    image = "nousresearch/hermes-agent@sha256:9e2becbb852d515be0261ae813bffbfc5bd0389446e90e7518f93b4d58be90a0";
+    image = "nousresearch/hermes-agent@sha256:9f8dd7b15c93167a77a9fc0b72eca822d1ff35c322f5cdd0381c3bb18ca3d312";
     cmd = ["gateway" "run"];
     # Docker publishes ports past the NixOS firewall, so bind to loopback and
     # let Caddy be the only reachable entrypoint.
