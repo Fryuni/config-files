@@ -1,23 +1,23 @@
 # DO NOT EDIT! This file is generated automatically by update.sh
 _: {
-  version = "3.282.0";
+  version = "3.283.0";
   pulumiPkgs = {
     x86_64-linux = [
       {
-        url = "https://get.pulumi.com/releases/sdk/pulumi-v3.282.0-linux-x64.tar.gz";
-        sha256 = "0frz9xf7a52d3a9wj85db7cmjl7qhcd1f3ckvcrzqbzi62rzls31";
+        url = "https://get.pulumi.com/releases/sdk/pulumi-v3.283.0-linux-x64.tar.gz";
+        sha256 = "09ci0djf6l251wa56k50p03yzgcfya22q6pnp0xyz4clrxgb6zjb";
       }
       {
-        url = "https://api.pulumi.com/releases/plugins/pulumi-resource-docker-v5.3.0-linux-amd64.tar.gz";
-        sha256 = "03jcmj4pvydang7w5r09xargfg5wv54kxcglawpwzrvvblr8565n";
+        url = "https://api.pulumi.com/releases/plugins/pulumi-resource-docker-v5.3.1-linux-amd64.tar.gz";
+        sha256 = "0q7ila9hyr8ag8hjaziz4pad4v60bbr4xvym8ji4vhbnhcligk6r";
       }
       {
         url = "https://api.pulumi.com/releases/plugins/pulumi-resource-gcp-v10.6.0-linux-amd64.tar.gz";
         sha256 = "13nn5sh6vid3r64hkwgwgxhanmamlsl5zdi07g3w2rgx7szhmp73";
       }
       {
-        url = "https://api.pulumi.com/releases/plugins/pulumi-resource-github-v6.15.1-linux-amd64.tar.gz";
-        sha256 = "0f4mi6kfpa1ryqvyspny8bc71jk35jg4vz0z8z87jzdqcv7vjcn9";
+        url = "https://api.pulumi.com/releases/plugins/pulumi-resource-github-v6.15.2-linux-amd64.tar.gz";
+        sha256 = "1476x3gvypsplivqszp7k8ais2i3gl6iwip6gl7fwl01rmhc04gp";
       }
       {
         url = "https://api.pulumi.com/releases/plugins/pulumi-resource-gitlab-v10.6.0-linux-amd64.tar.gz";
@@ -32,20 +32,20 @@ _: {
         sha256 = "18c9d5lczz4xh0v8nz5f0l81zlkvff0xjr9kl2pxzy4lp8hss1ps";
       }
       {
-        url = "https://api.pulumi.com/releases/plugins/pulumi-resource-postgresql-v3.18.3-linux-amd64.tar.gz";
-        sha256 = "1pfsf01l3xg361kiwqpw524qzh7xk2l7ig48qz2588ylymfjm4zb";
+        url = "https://api.pulumi.com/releases/plugins/pulumi-resource-postgresql-v3.18.4-linux-amd64.tar.gz";
+        sha256 = "17qmrx6whw8fyvlix5gkhy32pr4dzp8qmvjxa6j10knv4iqdm01j";
       }
       {
-        url = "https://api.pulumi.com/releases/plugins/pulumi-resource-random-v4.21.6-linux-amd64.tar.gz";
-        sha256 = "0x41h2pz275qc90ic55gn29psq80bz4kcggc4vh911fd2nk9hc6j";
+        url = "https://api.pulumi.com/releases/plugins/pulumi-resource-random-v4.21.7-linux-amd64.tar.gz";
+        sha256 = "1i27npmmlqp5gzlzjg3im74dikyliwf3sklh6r86scgl25ixi9b4";
       }
       {
-        url = "https://api.pulumi.com/releases/plugins/pulumi-resource-tls-v5.6.3-linux-amd64.tar.gz";
-        sha256 = "0i5x89fvx82z3cy85pwn3a11jx7bnl7wwzmkmkqj68yidb9zx4h9";
+        url = "https://api.pulumi.com/releases/plugins/pulumi-resource-tls-v5.6.4-linux-amd64.tar.gz";
+        sha256 = "0fi8jkxn1y283bza0bf80z12xfzrqardij4y2irsyv6wjfmg72ni";
       }
       {
-        url = "https://api.pulumi.com/releases/plugins/pulumi-resource-vault-v7.14.1-linux-amd64.tar.gz";
-        sha256 = "0ycm9jy0994wl1pzg733yja558avrg6pwhvlhya7sk19l68qqqrz";
+        url = "https://api.pulumi.com/releases/plugins/pulumi-resource-vault-v7.15.1-linux-amd64.tar.gz";
+        sha256 = "08smxjncz5gk3v6x6kldk418z6lisqnq5cshhxl1visalqiqjxpr";
       }
     ];
   };
