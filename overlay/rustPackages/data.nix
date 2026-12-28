@@ -101,8 +101,8 @@
     version = "0.1.35";
   };
   cargo-expand = {
-    crateSha256 = "sha256-RgpM7VvhGSdKb580BzYUP2KhzjW2rF8Wz6oZF1VqjDo=";
-    depsHash = "sha256-7CFseuWU9wlHNBvOHYpFypfpMf16Mv5wgiBLz3s7la4=";
+    crateSha256 = "sha256-gGB/AxmRbESf6TfXKZwE5oNECwVLTOidxPhazy5HW9g=";
+    depsHash = "sha256-PD9oQfrZVHuZW++JaucdknwzvzpVGSYlb1kIOYEj218=";
     description = "Wrapper around rustc -Zunpretty=expanded. Shows the result of macro expansion and #[derive] expansion.";
     homepage = null;
     id = "cargo-expand";
@@ -118,7 +118,7 @@
         url = "https://github.com/dtolnay";
       }
     ];
-    version = "1.0.130";
+    version = "1.0.132";
   };
   cargo-lock = {
     crateSha256 = "sha256-FyFCNXOn30K5zbQUpKNZKGIKrwurwl/Zvi+7ELg6DwE=";
@@ -296,8 +296,8 @@
     version = "0.2.0";
   };
   zellij = {
-    crateSha256 = "sha256-wxPbn5IP604ki69WrLdLdOkXBPJXdyY0xI0S6748ODI=";
-    depsHash = "sha256-H1f8cO/RS/orQdWWpAH9s91Zq3GFSfLzQXV4mUB/QGQ=";
+    crateSha256 = "sha256-L4uN7lZzHWyn2/aIDp8U5o2DWkhaXIk2lHVGjEaRXOM=";
+    depsHash = "sha256-fjqlXTEuTXBmwOtyisKFHUpugzDSHBTZDXPQiQ1BCKk=";
     description = "A terminal workspace with batteries included";
     documentation = null;
     homepage = "https://zellij.dev";
@@ -350,6 +350,6 @@
         url = "https://github.com/har7an";
       }
     ];
-    version = "0.46.1";
+    version = "0.46.2";
   };
 }
