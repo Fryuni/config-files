@@ -6,7 +6,7 @@
   stdenvNoCC,
 }: let
   pname = "horizon-launcher";
-  version = "0.2.111";
+  version = "0.2.145";
 
   # Upstream ships dynamically linked Linux binaries, and the launcher downloads
   # Horizon game builds, Mojang's Java runtime (for one-time asset preparation),
@@ -18,8 +18,8 @@
     inherit version;
 
     src = fetchurl {
-      url = "https://github.com/horizon-rust/horizon/releases/download/launcher%400.2.111/horizon-launcher-linux-x86_64.tar.gz";
-      hash = "sha256-h9hGuApIF+aFSCNNfMGUS4j78foRxyQ+svtbmY7TmyE=";
+      url = "https://github.com/horizon-rust/horizon/releases/download/launcher%400.2.145/horizon-launcher-linux-x86_64.tar.gz";
+      hash = "sha256-aeHGtc1j/Tk/sdHstt9mwWyzOQE1A1Vy9vZzYOMwBBI=";
     };
 
     sourceRoot = ".";
