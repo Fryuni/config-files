@@ -23,7 +23,7 @@ in {
   ];
 
   home.packages = with pkgs; [
-    anki
+    master.anki
     beancount
     beanprice
     beanquery
