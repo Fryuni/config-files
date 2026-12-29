@@ -1087,14 +1087,11 @@ signal.pidfd_send_signal = delayed_signal
 
     @isolated_writers
     def test_user_service_stop_timeout_cannot_leave_a_delayed_stop_client(self):
-        # A private /run makes the user-manager availability check independent
-        # of the host session. Only the fixture systemctl is ever invoked.
-        runtime = self.root / "runtime"
-        bus = runtime / "user" / str(os.getuid()) / "bus"
+        # This test runs in its own process with a fixture user manager.
+        capture.USER_RUNTIME_ROOT = self.root / "runtime"
+        bus = capture.USER_RUNTIME_ROOT / str(os.getuid()) / "bus"
         bus.parent.mkdir(parents=True)
         bus.touch()
-        subprocess.run(["mount", "--bind", str(runtime), "/run"], check=True,
-                       stdout=subprocess.PIPE, stderr=subprocess.PIPE)
         (self.source / "state").write_text("recoverable service data")
         self.fake_services({"managed.service": True})
         attempted = self.root / "late-stop"

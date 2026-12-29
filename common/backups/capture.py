@@ -246,11 +246,14 @@ def _destination(source, staging):
         destination.unlink()
     return destination
 
+USER_RUNTIME_ROOT = Path("/run/user")
+
+
 def _unit_command(unit, action):
     command = ["systemctl", action, unit["name"]]
     if unit.get("type", "system") == "user":
-        uid = str(unit["uid"])
-        command = ["runuser", "-u", unit["user"], "--", "env", "XDG_RUNTIME_DIR=/run/user/" + uid, "DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/" + uid + "/bus", "systemctl", "--user", action, unit["name"]]
+        runtime = USER_RUNTIME_ROOT / str(unit["uid"])
+        command = ["runuser", "-u", unit["user"], "--", "env", f"XDG_RUNTIME_DIR={runtime}", f"DBUS_SESSION_BUS_ADDRESS=unix:path={runtime}/bus", "systemctl", "--user", action, unit["name"]]
     return command
 
 
@@ -258,7 +261,7 @@ def _unit_command(unit, action):
 def _capture_units(entry):
     units = list(entry.get("units", []))
     for query in entry.get("discoverUnits", []):
-        if query.get("type", "system") == "user" and not Path(f"/run/user/{query['uid']}/bus").exists():
+        if query.get("type", "system") == "user" and not (USER_RUNTIME_ROOT / str(query["uid"]) / "bus").exists():
             continue
         pattern = query["pattern"]
         command = _unit_command({**query, "name": pattern}, "list-units")
@@ -336,7 +339,7 @@ def _paused(units, timeout_seconds, staging, actions=("stop", "start")):
     _check_service_recovery(units, directory)
     active = []
     for unit in units:
-        if unit.get("type", "system") == "user" and not Path(f"/run/user/{unit['uid']}/bus").exists():
+        if unit.get("type", "system") == "user" and not (USER_RUNTIME_ROOT / str(unit["uid"]) / "bus").exists():
             # No bus means this user manager cannot have the declared unit
             # running. Do not create a login session just to capture its files.
             continue
