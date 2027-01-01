@@ -46,7 +46,11 @@
     duckdb
 
     google-chrome
-    agent-browser
+    (agent-browser.overrideAttrs (old:
+      lib.optionalAttrs (stdenv.hostPlatform.isAarch64 && old.version == "0.45.0") {
+        # The 0.45.0 installer rejects Linux ARM64 before it reads the CA file.
+        checkFlags = old.checkFlags ++ ["--skip=install_rejects_an_invalid_explicit_ca_before_network_or_daemon"];
+      }))
     firefox
 
     stdenv.cc
