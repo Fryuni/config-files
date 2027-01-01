@@ -3,14 +3,14 @@
   fetchurl,
 }: let
   pname = "cpa-manager-plus";
-  version = "1.14.14";
+  version = "1.14.15";
 in
   stdenvNoCC.mkDerivation {
     inherit pname version;
 
     src = fetchurl {
       url = "https://github.com/cpamp-hq/cpamp/releases/download/v${version}/${pname}_v${version}_linux_amd64.tar.gz";
-      hash = "sha256-jfCENyZlKgIYXfUwx4+vjqwgi/o8BNX2f42LH0qUdRc=";
+      hash = "sha256-Bc9q8tyZ0vwnezsBrlx96VPep7und352EbrEZJx2XDc=";
     };
 
     sourceRoot = "${pname}_v${version}_linux_amd64";
