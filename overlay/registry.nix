@@ -42,15 +42,15 @@
     };
   };
 
-  # Upstream also publishes `qualification-*` prerelease tags; only follow
-  # stable semver releases.
+  # CPAMP 2.x changes the archive layout and requires a separate migration of Loem’s data.
   cpa-manager-plus = {
     package = ./packages/cpa-manager-plus.nix;
     update = {
       kind = "nix-update";
       args = [
+        "--use-github-releases"
         "--version-regex"
-        ''^v?([0-9]+\.[0-9]+\.[0-9]+)$''
+        ''^v?(1\.[0-9]+\.[0-9]+)$''
       ];
     };
   };

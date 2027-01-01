@@ -9,7 +9,7 @@ in
     inherit pname version;
 
     src = fetchurl {
-      url = "https://github.com/seakee/CPA-Manager-Plus/releases/download/v${version}/${pname}_v${version}_linux_amd64.tar.gz";
+      url = "https://github.com/cpamp-hq/cpamp/releases/download/v${version}/${pname}_v${version}_linux_amd64.tar.gz";
       hash = "sha256-jfCENyZlKgIYXfUwx4+vjqwgi/o8BNX2f42LH0qUdRc=";
     };
 
