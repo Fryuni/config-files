@@ -94,7 +94,7 @@
         id = 76113;
         kind = "user";
         login = "btwiuse";
-        name = "Broken Pipe";
+        name = null;
         url = "https://github.com/btwiuse";
       }
     ];
