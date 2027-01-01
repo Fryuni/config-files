@@ -1,4 +1,8 @@
-{pkgs, ...}: {
+{
+  pkgs,
+  config,
+  ...
+}: {
   imports = [
     ./ai.nix
     ./cli.nix
@@ -64,7 +68,7 @@
     dirHashes = {
       nix-system = "/run/current-system";
       nix-boot = "/nix/var/nix/profiles/system";
-      nix-hm = "/nix/var/nix/profiles/per-user/$USER/home-manager";
+      nix-hm = "${config.xdg.stateHome}/home-manager/gcroots/current-home";
 
       syscfg = "$HOME/ZShutils";
       oss = "$HOME/IsoWorkspaces/OSS";

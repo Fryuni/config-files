@@ -32,9 +32,6 @@ jobs:
             runner: gce-arm64-16
             image: aarch64-linux
             attr: .#nixosConfigurations.rpi3.config.system.build.toplevel
-          - name: Home Manager lotus@note activation
-            runner: gce-x86-16
-            attr: .#homeConfigurations."lotus@note".activationPackage
           - name: Flake checks (x86_64-linux)
             runner: gce-x86-16
             attr: checks

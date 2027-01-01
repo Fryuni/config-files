@@ -3,7 +3,6 @@
   lib,
   ...
 }: {
-  # Let home-manager manage itself.
   home.stateVersion = "26.05";
   home.enableNixpkgsReleaseCheck = false;
 

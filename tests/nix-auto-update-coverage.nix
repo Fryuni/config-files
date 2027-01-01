@@ -2,7 +2,6 @@
   lib,
   pkgs,
   nixosConfigurations,
-  noteHome,
 }: let
   hosts =
     lib.mapAttrs (host: sys: {
@@ -14,19 +13,17 @@
       onCalendar = sys.config.services.nixAutoUpdate.onCalendar;
       gotifyToken = sys.config.age.secrets.nix-auto-update-gotify-token.path or null;
       legacyAutoUpgrade = sys.config.system.autoUpgrade.enable;
-      homeManager = {
-        enable = sys.config.services.nixAutoUpdate.homeManager.enable;
-        flakeAttr = sys.config.services.nixAutoUpdate.homeManager.flakeAttr;
-        revisionFile = sys.config.services.nixAutoUpdate.homeManager.revisionFile;
-      };
+      standaloneHome = sys.config.services.nixAutoUpdate.homeManager.enable;
     })
     nixosConfigurations;
 
   summaryJson = builtins.toJSON {
     inherit hosts;
-    noteHome = {
-      enable = noteHome.config.services.nixAutoUpdate.enable;
-      revisionFile = noteHome.config.services.nixAutoUpdate.revisionFile;
+    noteHome = let
+      note = nixosConfigurations.note.config;
+    in {
+      activation = note.systemd.services ? home-manager-lotus;
+      standaloneRevision = note.home-manager.users.lotus.services.nixAutoUpdate.enable;
     };
   };
 in
@@ -46,11 +43,12 @@ in
         and (.hosts[$host].ciRequiredContexts | length > 0)
         and (.hosts[$host].ciRequiredContexts | any(. == "Validate / Flake checks (x86_64-linux) (push)"))
         and .hosts[$host].onCalendar == "*:0/15"
+        and (.hosts[$host].standaloneHome == false)
         and .hosts[$host].legacyAutoUpgrade == false
       ' summary.json
     done
 
-    jq -e '.hosts.note.ciRequiredContexts | any(. == "Validate / NixOS note toplevel (push)") and any(. == "Validate / Home Manager lotus@note activation (push)")' summary.json
+    jq -e '.hosts.note.ciRequiredContexts | any(. == "Validate / NixOS note toplevel (push)") and (length == 2)' summary.json
     jq -e '.hosts.loem.ciRequiredContexts | any(. == "Validate / NixOS loem toplevel (push)")' summary.json
     jq -e '.hosts.rpi3.ciRequiredContexts | any(. == "Validate / rpi3 toplevel (push)")' summary.json
 
@@ -58,17 +56,7 @@ in
       jq -e --arg host "$host" '.hosts[$host].gotifyToken == "/run/agenix/nix-auto-update-gotify-token"' summary.json
     done
 
-    # Only note uses standalone Home Manager coupled to the system updater.
-    jq -e '
-      .hosts.note.homeManager.enable == true
-      and .hosts.note.homeManager.flakeAttr == "lotus@note"
-      and .noteHome.enable == true
-      and .hosts.note.homeManager.revisionFile == .noteHome.revisionFile
-    ' summary.json
-
-    for host in loem gce-automation rpi3; do
-      jq -e --arg host "$host" '.hosts[$host].homeManager.enable == false' summary.json
-    done
+    jq -e '.noteHome.activation and (.noteHome.standaloneRevision == false)' summary.json
 
     touch "$out"
   ''

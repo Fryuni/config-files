@@ -1,9 +1,5 @@
-{
-  inputs,
-  pkgs,
-  ...
-}: {
-  imports = [inputs.home-manager.nixosModules.home-manager];
+{...}: {
+  imports = [../nixos/modules/home-manager.nix];
 
   services.openssh = {
     enable = true;
@@ -12,18 +8,5 @@
     };
   };
 
-  home-manager = {
-    useGlobalPkgs = true;
-    useUserPackages = true;
-    extraSpecialArgs = {
-      inherit inputs;
-    };
-    users.lotus = {
-      imports = [
-        inputs.agenix.homeManagerModules.age
-        ../nix-home
-        ../nix-home/terminal
-      ];
-    };
-  };
+  home-manager.users.lotus.imports = [../nix-home/terminal];
 }

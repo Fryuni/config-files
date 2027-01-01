@@ -55,8 +55,6 @@ in {
     })
   ];
 
-  programs.home-manager.enable = true;
-  services.nixAutoUpdate.enable = true;
   programs.gpg.enable = true;
   programs.gpg.mutableKeys = true;
   programs.ssh = {
@@ -88,8 +86,6 @@ in {
   finances.sync.enable = true;
 
   age.secrets.node-red-key.file = ../secrets/node-red-key;
-
-  nix.package = pkgs.nix;
 
   services.node-red = {
     enable = true;

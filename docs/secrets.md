@@ -11,7 +11,7 @@ Secrets are managed with age through agenix and agenix-rekey:
 - NixOS systems receive the agenix and agenix-rekey modules before host-specific
   modules.
 - Home Manager modules may also consume agenix secrets where imported, such as the
-  `lotus@note` configuration.
+  embedded `lotus` configuration on `note` and `loem`.
 
 The `secrets/` tree contains encrypted material and host-key data. Do not treat file
 names there as an application inventory; the active consumers are the NixOS and Home

@@ -5,10 +5,9 @@
 }: let
   cases =
     lib.mapAttrsToList (host: profile: let
-      cfg = profile.machine.services.machineBackups;
-      # Read the actual Home Manager output independently of the NixOS bridge so
-      # an omitted standalone configuration cannot make both sides look empty.
-      home = profile.home.services.machineBackups;
+      cfg = profile.config.services.machineBackups;
+      user = profile.config.home-manager.users.lotus;
+      home = user.services.machineBackups;
       registrations = cfg.directories ++ lib.attrValues cfg.captures ++ home.directories ++ lib.attrValues home.captures;
     in {
       inherit host;
@@ -17,12 +16,12 @@
       expected = lib.genAttrs ["home" "services"] (scope:
         map (entry: {inherit (entry) name paths kind;})
         (lib.filter (entry: lib.elem scope entry.scopes) registrations));
-      nodeRed = lib.optionalAttrs (profile.home.services.node-red.enable or false) {
-        path = toString profile.home.services.node-red.userDir;
+      nodeRed = lib.optionalAttrs (user.services.node-red.enable or false) {
+        path = toString user.services.node-red.userDir;
         units =
           ["node-red.service"]
-          ++ lib.optional (profile.home.services.node-red.repo != null) "git-sync-node-red-config.service";
-        configuredUnits = map (name: "${name}.service") (lib.attrNames profile.home.systemd.user.services);
+          ++ lib.optional (user.services.node-red.repo != null) "git-sync-node-red-config.service";
+        configuredUnits = map (name: "${name}.service") (lib.attrNames user.systemd.user.services);
         inherit (cfg) user;
         uid = cfg.userUid;
       };

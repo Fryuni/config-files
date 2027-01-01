@@ -23,7 +23,7 @@
       inputs.nixpkgs.follows = "nixpkgs";
       inputs.utils.follows = "flake-utils";
     };
-    nur. url = "github:nix-community/NUR";
+    nur.url = "github:nix-community/NUR";
     polymc = {
       url = "github:Fryuni/PolyMC/develop";
       inputs.nixpkgs.follows = "nixpkgs-stable";
@@ -106,7 +106,6 @@
   outputs = {
     self,
     nixpkgs,
-    home-manager,
     flake-utils,
     agenix,
     ...
@@ -260,19 +259,6 @@
             entry.boxes
         ) {}
         nixosModules;
-
-      homeConfigurations."lotus@note" = home-manager.lib.homeManagerConfiguration {
-        pkgs = pkgsFun flake-utils.lib.system.x86_64-linux;
-        extraSpecialArgs = {
-          inputs = attrs;
-        };
-
-        modules = [
-          agenix.homeManagerModules.age
-          ./nix-home
-          ./nix-home/notebook.nix
-        ];
-      };
     };
 
     perSystemConfig = flake-utils.lib.eachSystem ["aarch64-linux" "x86_64-linux" "aarch64-darwin"] (system: let
@@ -399,27 +385,18 @@
             inherit pkgs;
             inherit (nixpkgs) lib;
             inherit (self) nixosConfigurations;
-            noteHome = self.homeConfigurations."lotus@note";
           };
           machine-backups-coverage = import ./tests/machine-backups-coverage.nix {
             inherit pkgs;
             inherit (nixpkgs) lib;
             profiles = {
-              note = {
-                machine = self.nixosConfigurations.note.config;
-                home = self.homeConfigurations."lotus@note".config;
-              };
-              loem = {
-                machine = self.nixosConfigurations.loem.config;
-                home = self.nixosConfigurations.loem.config.home-manager.users.lotus;
-              };
+              inherit (self.nixosConfigurations) note loem;
             };
           };
         };
 
       apps = import ./commands.nix {
         inherit self pkgs;
-        homeManagerBin = "${home-manager.packages.${system}.home-manager}/bin/home-manager";
       };
     });
   in

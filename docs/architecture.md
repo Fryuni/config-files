@@ -15,7 +15,6 @@ flowchart TD
     flake[flake.nix] --> overlays[overlay/ + channel overlays]
     flake --> secrets[agenix + agenix-rekey]
     flake --> nixosConfigs[nixosConfigurations]
-    flake --> homeConfig["homeConfigurations.&quot;lotus@note&quot;"]
 
     nixosConfigs --> note[note]
     nixosConfigs --> loem[loem]
@@ -24,8 +23,10 @@ flowchart TD
 
     note --> workstation[nixos/ shared workstation baseline]
     note --> notebook[nixos/notebook hardware + notebook policy]
+    note --> homeConfig[nixos/modules/home-manager.nix]
+    interactive --> homeConfig
     homeConfig --> homeBase[nix-home shared lotus baseline]
-    homeConfig --> homeNote[nix-home/notebook.nix UI, gaming, terminal, development categories]
+    notebook --> homeNote[nix-home/notebook.nix UI, gaming, terminal, development categories]
 
     loem --> serverCommon[servers/common.nix]
     loem --> remoteDev[servers/remoteDev.nix]
@@ -47,10 +48,8 @@ Important composition rules:
   scheduled backups.
 - Both `nixos/default.nix` and `servers/common.nix` enable `services.nixAutoUpdate`,
   so `note`, `loem`, `gce-automation`, and `rpi3` check `main` every fifteen minutes
-  via `common/nix-auto-update/runner.py`. On `note`, `nixos/notebook/default.nix`
-  couples standalone Home Manager (`lotus@note`) to the system updater using the
-  revision file declared by `nix-home/modules/nix-auto-update.nix`; on `loem`,
-  embedded Home Manager updates automatically with the NixOS switch.
+  via `common/nix-auto-update/runner.py`. On `note` and `loem`, Home Manager
+  activates with NixOS and shares its revision and CI gate.
 - Native x86_64 builds use the normal `system` and shared `pkgs`; cross builds set
   host/build platforms and reuse the same overlay policy.
 - `note` and `loem` enable `nixos/modules/machine-backups.nix`, which packages the
@@ -60,8 +59,7 @@ Important composition rules:
   `services.machineBackups.directories` or a named native capture. Home Manager
   uses the same registration options; NixOS aggregates the selected user's
   declarations and supplies their systemd username and UID. Embedded Home Manager
-  is selected automatically; `note` explicitly selects its standalone Home Manager
-  output through `services.machineBackups.homeManager`. Native database
+  is selected automatically on both machines. Native database
   captures merge dependent application registrations by capture name. The engine
   contains no service catalogue or service enable checks. Services register files
   that leave the machine permanently through `services.machineBackups.archives`,
@@ -124,8 +122,6 @@ The main exported outputs are:
   module and `./servers/loem`.
 - `nixosConfigurations.rpi3` — aarch64-linux Raspberry Pi 3 SD image configuration
   composed from `./servers/rpi3`.
-- `homeConfigurations."lotus@note"` — Home Manager configuration for the `lotus` user on
-  `note`, composed from `./nix-home` and `./nix-home/notebook.nix`.
 - `packages.<system>.fj-bellows-image` — native x86_64-linux and aarch64-linux
   GCE worker images from `servers/fj-bellows-image.nix`. These use upstream
   nixpkgs directly and omit the persistent hosts' secrets and overlays.
@@ -152,7 +148,7 @@ shared `nixos/` baseline with `nixos/notebook/` for hardware configuration, boot
 notebook networking, GPU support, and notebook-specific system policy. It sets
 `networking.hostName = "note"`.
 
-The separate Home Manager output `homeConfigurations."lotus@note"` builds the user
+The shared NixOS module `nixos/modules/home-manager.nix` builds the user
 environment for `lotus` from the shared `nix-home/` baseline and
 `nix-home/notebook.nix`, which imports category modules for UI, gaming, terminal, and
 development concerns.

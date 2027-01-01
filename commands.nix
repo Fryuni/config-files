@@ -1,38 +1,28 @@
 {
   self,
   pkgs,
-  homeManagerBin,
 }: let
-  homeManager = homeManagerBin;
+  noteHome = self.nixosConfigurations.note.config.home-manager.users.lotus;
+  activeHome = ''"''${XDG_STATE_HOME:-$HOME/.local/state}/home-manager/gcroots/current-home/home-path"'';
   commands = let
     bins = builtins.mapAttrs (name: pkg: pkgs.lib.meta.getExe pkg) pkgs;
   in [
-    # Setup
-    {
-      name = "activate/note";
-      category = "setup";
-      help = "Install home-manager and apply home configuration";
-      command = ''
-        export HOME_MANAGER_BACKUP_EXT=old
-        ${self.outputs.homeConfigurations."lotus@note".activationPackage}/activate
-      '';
-    }
-
     # --- Home Environment ---
     {
       name = "ls-pkg";
       category = "Home";
       help = "List all packages installed in home-manager-path";
       command = ''
-        ${homeManager} packages
+        set -o pipefail
+        nix-store -q --references ${activeHome} | sed 's/[^-]*-//' | sort --ignore-case
       '';
     }
     {
       name = "ls-gen";
       category = "Home";
-      help = "List all home environment generations";
+      help = "List NixOS generations including the home environment";
       command = ''
-        ${homeManager} generations
+        nixos-rebuild list-generations
       '';
     }
     {
@@ -41,8 +31,8 @@
       help = "Compute the package difference that will be applied to home-manager on a switch";
       command = ''
         ${bins.nvd} diff \
-          $(${bins.nix} eval -f ~/.nix-profile/manifest.nix --json | ${bins.jq} -r '.[0]') \
-          ${self.outputs.homeConfigurations."lotus@note".config.home.path}
+          ${activeHome} \
+          ${noteHome.home.path}
       '';
     }
     {
@@ -50,15 +40,7 @@
       category = "Home";
       help = "Build home-manager configuration without applying it";
       command = ''
-        ${bins.nix} build --no-link --print-out-paths .#homeConfigurations."lotus@note".activationPackage $@
-      '';
-    }
-    {
-      name = "switch";
-      category = "Home";
-      help = "Switch home-manager to apply home config changes";
-      command = ''
-        ${homeManager} switch --flake '.#note' -b bck $@
+        ${bins.nix} build --no-link --print-out-paths .#nixosConfigurations.note.config.home-manager.users.lotus.home.activationPackage $@
       '';
     }
     {
@@ -148,7 +130,7 @@
       category = "Utility";
       help = "Assign new random wallpapers to all active monitors";
       command = ''
-        ${builtins.head self.outputs.homeConfigurations."lotus@note".config.systemd.user.services.random-background.Service.ExecStart}
+        ${builtins.head noteHome.systemd.user.services.random-background.Service.ExecStart}
       '';
     }
     {

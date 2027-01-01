@@ -443,9 +443,8 @@ Home Manager exposes the same options through
 home or XDG paths. User unit records specify `type = "user"`; aggregation supplies
 the enrolled user's username and UID. Machine configuration selects enrollment,
 repository policy, the protected home, peer monitoring, and maintenance ownership.
-An embedded Home Manager user's declarations are selected automatically. `note`
-uses the standalone `homeConfigurations."lotus@note"` output and explicitly passes
-its backup declarations through `services.machineBackups.homeManager`.
+On both `note` and `loem`, NixOS automatically includes the embedded Home Manager
+declarations for `lotus`.
 
 Native captures use `services.machineBackups.captures.<name>` so dependent modules
 can contribute settings to the same capture. `postgresql.nix` defines the native

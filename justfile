@@ -1,4 +1,4 @@
-homeRoot := ".#homeConfigurations.lotus@note.activationPackage"
+homeRoot := ".#nixosConfigurations.note.config.home-manager.users.lotus.home.activationPackage"
 sysRoot := ".#nixosConfigurations.note.config.system.build.toplevel"
 
 default:
@@ -73,7 +73,6 @@ update-package name:
   overlay/update.sh {{name}}
 
 apply-reload:
-  home-manager switch --flake .
   sudo nixos-rebuild switch --flake .
   systemctl reboot
 
@@ -166,16 +165,7 @@ build-all:
   const nixosConfigs = Object.entries(flakeInfo.nixosConfigurations.output.children)
     .filter(([,config]) => config.forSystems?.includes(hostSystem))
     .map(([name]) => name);
-  const homeConfigs = Object.entries(flakeInfo.homeConfigurations.output.children)
-    .filter(([,config]) => config.forSystems?.includes(hostSystem))
-    .map(([name]) => name);
-
   for (const systemConfig of nixosConfigs) {
     console.log(`Building system configuration ${systemConfig}...`);
     await $`nh os build --hostname ${systemConfig} .`;
-  }
-
-  for (const homeConfig of homeConfigs) {
-    console.log(`Building home configuration ${homeConfig}...`);
-    await $`nh home build --configuration ${homeConfig} .`;
   }

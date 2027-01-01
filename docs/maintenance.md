@@ -11,7 +11,7 @@ environment.
 The apps in `commands.nix` provide local build and diff helpers:
 
 ```bash
-nix run .#build      # Build Home Manager for lotus@note
+nix run .#build      # Build the embedded home for note
 nix run .#os-build   # Build NixOS for note
 nix run .#diff       # Compare the notebook home environment
 nix run .#os-diff    # Compare the notebook system
@@ -27,6 +27,106 @@ nix build .#nixosConfigurations.loem.config.system.build.toplevel --no-link
 New files must be staged with `git add <file>` before Nix flake commands can see them.
 Build and inspect the affected output before applying changes; activation is a separate
 user step.
+
+## Notebook migration
+
+The old updater waits for a separate Home Manager CI job that no longer runs.
+Make the first change manually on `note` as `lotus`, from a clean checkout of
+the green `main` commit. Keep a terminal open and save work before testing.
+
+You can drive the full process step by step with
+`common/scripts/migrate-note-home-manager.sh`, run repeatedly from the
+repository root on `note`. It stores state outside the repo at
+`${XDG_STATE_HOME:-$HOME/.local/state}/note-home-manager-migration/state.env`
+so progress persists across i3 re-login and reboots:
+
+```bash
+common/scripts/migrate-note-home-manager.sh          # advance one step
+common/scripts/migrate-note-home-manager.sh status   # inspect current state
+common/scripts/migrate-note-home-manager.sh rollback # guide/run rollback
+```
+
+The manual steps performed by the script are:
+
+1. Pause automatic updates using a runtime drop-in condition on
+   `nix-auto-update.service` (which stays active across `os-test`/`os-switch`
+   reloads, unlike a runtime mask under `/run/systemd/system` that is shadowed
+   by `/etc/systemd/system`), stop the timer, and wait for any active update to
+   finish. Run `nix run .#os-diff` and `nix run .#diff`, confirm a recent
+   backup, check `home-manager generations`, record the current system
+   generation, and pin the home generation for rollback.
+
+   ```bash
+   sudo install -D -m 644 /dev/stdin /run/systemd/system/nix-auto-update.service.d/99-migration-pause.conf <<'EOF'
+   [Unit]
+   ConditionPathExists=!/run/note-home-manager-migration.pause
+   EOF
+   sudo touch /run/note-home-manager-migration.pause
+   sudo systemctl daemon-reload
+   unit_path="$(busctl call --json=short org.freedesktop.systemd1 /org/freedesktop/systemd1 \
+     org.freedesktop.systemd1.Manager LoadUnit s nix-auto-update.service | jq -er '.data[0]')"
+   busctl get-property --json=short org.freedesktop.systemd1 "$unit_path" \
+     org.freedesktop.systemd1.Unit Conditions | jq -e 'any(.data[]; .[0] == "ConditionPathExists" and .[2] == true and .[3] == "/run/note-home-manager-migration.pause")'
+   sudo systemctl stop nix-auto-update.timer
+   systemctl is-active nix-auto-update.service  # wait for inactive
+   nixos-rebuild list-generations
+   nix-store --add-root "$HOME/note-home-before" --realise \
+     "$(realpath -e "${XDG_STATE_HOME:-$HOME/.local/state}/home-manager/gcroots/current-home")"
+   test -x "$HOME/note-home-before/activate"
+   ```
+
+2. Stop if the pin failed or points to the wrong generation. Run
+   `nix run .#os-test`. This changes live services and home files while keeping
+   the boot default. Home Manager moves packages to `/etc/profiles/per-user/lotus`
+   and removes the old `home-manager-path` package. Leave the user profile and
+   standalone generations intact. If activation reports a file collision, inspect
+   and back up that file before retrying.
+
+   ```bash
+   systemctl status home-manager-lotus.service
+   journalctl -b -u home-manager-lotus.service
+   test -x ~/.hm-xsession
+   test -r ~/.config/agenix/nix-access-tokens
+   systemctl --user status syncthing.service node-red.service
+   systemctl --user --failed
+   ```
+
+3. If healthy, run `nix run .#os-switch` from the same commit. Check the service
+   again and log back into i3 to refresh the session environment. Resume updates
+   by removing the runtime pause marker and drop-in, reloading systemd, and
+   starting the timer:
+
+   ```bash
+   sudo rm -f /run/note-home-manager-migration.pause \
+     /run/systemd/system/nix-auto-update.service.d/99-migration-pause.conf
+   sudo systemctl daemon-reload
+   sudo systemctl start nix-auto-update.timer
+   ```
+
+   Verify the timer and a fresh boot before removing the rollback link with
+   `unlink ~/note-home-before`. Future changes use `os-test` and `os-switch`
+   for both layers. The standalone `switch` and `activate/note` apps are retired.
+
+**Rollback across the migration boundary.** After a test only, reboot into the
+unchanged default. After a switch, restore the recorded pre-migration
+generation `<gen>` as both the live system and boot default:
+
+```bash
+sudo nix-env -p /nix/var/nix/profiles/system --switch-generation <gen>
+sudo /nix/var/nix/profiles/system/bin/switch-to-configuration switch
+```
+
+If you instead booted generation `<gen>` from the boot menu, run
+`sudo nix-env -p /nix/var/nix/profiles/system --switch-generation <gen>` and
+`sudo /nix/var/nix/profiles/system/bin/switch-to-configuration boot` so the
+next boot does not reactivate embedded Home Manager. Once the old system and boot default are active, run
+`~/note-home-before/activate` as `lotus` from a TTY before starting i3. The old
+system alone cannot restore the standalone home. Check the user services again.
+Any runtime pause files under `/run` clear on reboot; if you rolled back without
+rebooting, remove `/run/note-home-manager-migration.pause` and
+`/run/systemd/system/nix-auto-update.service.d/99-migration-pause.conf`, run
+`sudo systemctl daemon-reload`, and restore `nix-auto-update.timer` to its
+pre-migration state (stop it first if it was originally inactive).
 
 ## Formatting
 
@@ -108,8 +208,8 @@ in `.forgejo/workflows/`.
   `runner-image-publisher` flake check exercises publication and cleanup offline.
 
 - Pull requests and pushes to `main` build the `rpi3` NixOS toplevel on
-  `gce-arm64-8`. The `gce-x86-8` pool builds the `note` and `loem` NixOS configurations,
-  the `lotus@note` Home Manager generation, and all `x86_64-linux` flake checks,
+  `gce-arm64-16`. The `gce-x86-16` pool builds the `note` and `loem` NixOS configurations
+  including Home Manager, and all `x86_64-linux` flake checks,
   including reusable-module checks and offline Vite+ updater regression tests. The
   workflow currently omits `gce-automation`.
 - On pull requests, the `loem` and `rpi3` jobs also build the native worker image
@@ -154,13 +254,11 @@ and `Persistent = true`).
 
 - Each NixOS closure embeds its applied commit in `/etc/nix-auto-update/revision.json`
   (and `system.configurationRevision`), marking dirty or non-Git builds as `dirty: true`.
-  On `note`, standalone Home Manager writes the same schema to
-  `~/.config/nix-auto-update/revision.json`.
-- On each tick, `common/nix-auto-update/runner.py` checks `/run/current-system`,
-  `/nix/var/nix/profiles/system`, and (on `note`) `~/.config/nix-auto-update/revision.json`.
+- On each tick, `common/nix-auto-update/runner.py` checks both `/run/current-system`
+  and `/nix/var/nix/profiles/system`.
   If any tracked target is missing, dirty, or not an ancestor of `origin/main` in the
   treeless Git mirror (`/var/lib/nix-auto-update/repo.git`), the run skips all updates so
-  local `nixos-rebuild test`/`boot`/`switch` or `home-manager switch` experiments are never
+  local `nixos-rebuild test`/`boot`/`switch` experiments are never
   overwritten.
 - Before building, the runner queries the Forgejo combined commit-status endpoint for the
   target `main` commit and defers until `state == "success"` with at least one status and
@@ -168,11 +266,9 @@ and `Persistent = true`).
   reporting `success`.
 - Builds use `git+https://git.fryuni.dev/Fryuni/nix-files.git?rev=<sha>&shallow=1` to
   match `.forgejo/workflows/validate.yml` shallow checkouts and maximize binary cache hits
-  from `https://nix-cache.fryuni.dev`. On `note`, both NixOS and Home Manager are pre-built
-  before either is activated.
-- Each run that activates NixOS or Home Manager sends one Gotify notification with the
-  device name, branch, short commit SHA, and successful activations. If Home Manager fails
-  or is skipped after NixOS succeeds, the alert lists only NixOS. Delivery failures are
+  from `https://nix-cache.fryuni.dev`. On both interactive hosts, Home Manager is part of the system build.
+- Each NixOS activation sends one Gotify notification with the device name,
+  branch, short commit SHA, and successful activation. Delivery failures are
   logged without retrying or failing the update. See [Gotify setup](secrets.md#automatic-update-notifications).
 - Inspect status or run manually with:
 
@@ -186,7 +282,7 @@ sudo systemctl start nix-auto-update.service
 
 Prefer the narrow output that matches the change:
 
-- Evaluate or build the affected `homeConfigurations` output for Home Manager-only
+- Evaluate or build `nixosConfigurations.<machine>.config.home-manager.users.lotus.home.activationPackage` for Home Manager-only
   changes.
 - Evaluate or build the affected `nixosConfigurations.<machine>` output for host
   changes.
@@ -209,7 +305,7 @@ Prefer the narrow output that matches the change:
   skips, coupled Home Manager gating, CI status gating, and pre-build abort behavior).
 - Run `nix build .#checks.x86_64-linux.machine-backups-module` for evaluated backup
   module behavior, `nix build .#checks.x86_64-linux.machine-backups-coverage` for
-  actual `note`/`loem` registrations (including the standalone Home Manager bridge),
+  actual `note`/`loem` registrations (including embedded Home Manager),
   and `nix build .#checks.x86_64-linux.machine-backups-runtime` for isolated capture, database recovery and restic operations. See the
   [backup guide](backups.md) for production rollout checks.
 - Use the diff helpers to inspect prospective system or Home Manager changes before

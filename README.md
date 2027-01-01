@@ -109,11 +109,10 @@ All machines (`note`, `loem`, `gce-automation`, and `rpi3`) run a periodic
 [auto-update service](nixos/modules/nix-auto-update.nix) every fifteen minutes (with two-minute
 jitter) that polls `main` on `git.fryuni.dev/Fryuni/nix-files` via a treeless bare mirror. Each
 system closure embeds its clean Git commit (or dirty marker) in
-`/etc/nix-auto-update/revision.json`, and standalone Home Manager on `note` records the same
-metadata in `~/.config/nix-auto-update/revision.json`. A host only updates when every tracked
-generation (active system, boot profile, and on `note` standalone Home Manager) is a clean
-ancestor of `main` and Forgejo CI reports a passing commit status on `main`. Testing a dirty build
-or unmerged branch locally pauses automatic updates (for both NixOS and Home Manager on `note`)
+`/etc/nix-auto-update/revision.json`. On `note` and `loem`, [Home Manager](nixos/modules/home-manager.nix)
+activates with NixOS for `lotus`. See the [one-time notebook migration](docs/maintenance.md#notebook-migration).
+A host updates only when both the active system and boot profile are clean ancestors
+of `main` and Forgejo CI passes. A dirty build or unmerged branch pauses updates
 until switched back to `main`. After activation, devices with a [configured Gotify token](docs/secrets.md#automatic-update-notifications)
 send one alert with their name, the commit, and which configurations they applied.
 See [automatic updates](docs/maintenance.md#automatic-updates).
@@ -126,7 +125,6 @@ See [automatic updates](docs/maintenance.md#automatic-updates).
 | `loem` | `x86_64-linux` | Hosted services and remote development |
 | `gce-automation` | `x86_64-linux` | Google Compute automation image |
 | `rpi3` | `aarch64-linux` | Raspberry Pi 3 B SD image an HTTP/SOCKS5 proxy on the tailnet |
-| `lotus@note` | `x86_64-linux` | Standalone Home Manager environment |
 
 Personal Forgejo jobs run on single-use Google Cloud Spot VMs. The flake
 exports `packages.<system>.fj-bellows-image` for `x86_64-linux` and
@@ -173,7 +171,7 @@ The default Forgejo host is `git.fryuni.dev`; rerunning either script resumes a
 partial setup. Push mirrors sync on commits and every eight hours.
 Private sources require private targets, including existing upstream pull mirrors.
 
-`nh` provides build progress and a package delta for both Home Manager and NixOS.
+`nh` provides build progress and a package delta for the combined NixOS and home environment.
 The `nix-output-monitor` flake check replays log events to verify compatibility
 with Determinate Nix and preserve build and download reporting.
 The `metrics-dashboards` check runs dashboard queries in a disposable VictoriaMetrics
