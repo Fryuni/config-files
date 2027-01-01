@@ -9,7 +9,7 @@
     version = "16.0.3-unstable-2026-12-30";
     rev = "a4b42f0d247a9930f6cae0a86669f87b3c8e79c5";
     hash = "sha256-clGAIMXpXoDWjZQTN3OEG+qSvzAJOnIaWWos8ObfrMw=";
-    npmDepsHash = "sha256-7O0Fr6xtEQWAaSp7sCHhdIZPGxKAdttS2Oa2C+aNVjA=";
+    npmDepsHash = "sha256-LZs9r7/BZaKEMLDeAWEX+qiLQLUrzcpGuh/vHvMfsDQ=";
     vendorHash = "sha256-QIlcD5hPtvPtgdoIq3eiZmglPYLNABUlhv7VGbJJkgk=";
   };
 in
@@ -29,6 +29,8 @@ in
     passthru =
       old.passthru
       // {
+        # nix-update only discovers npmDeps on the package it updates.
+        inherit (old.frontend) npmDeps;
         updateScript = [../update-fork.sh "forgejo" "forgejo" "overlay/packages/forgejo.nix" "--no-commit"];
       };
     meta =
