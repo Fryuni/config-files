@@ -21,7 +21,9 @@ machine from reusable modules:
 
 Secrets use agenix and agenix-rekey. The Nix modules are the source of truth for
 exact packages and service settings; the [architecture guide](docs/architecture.md)
-explains the composition and flake outputs.
+explains the composition and flake outputs. On `loem`, [CPAMP](docs/ai-tools.md#cpamp-1x-cutover)
+uses a systemd credential to connect to the separately managed CLIProxyAPI
+during migration. Its v2 state and rollback bundle live under `/var/lib/cpamp`.
 
 `note` and `loem` use the reusable [machine backup module](nixos/modules/machine-backups.nix)
 for hourly service captures and home backups every six hours into a shared restic

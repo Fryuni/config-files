@@ -716,7 +716,9 @@ captures never hold each other's services down. The upload itself has no time
 limit, but restic is killed once its progress counters stop advancing for 15
 minutes, leaving the restore point incomplete rather than holding the local
 operation lock; the run is retried like any other transient failure. Services that were
-already inactive stay inactive. Recovery retries unsuccessful starts and resumes
+already inactive stay inactive. If a managed unit is activating or deactivating,
+the capture fails for retry because startup or shutdown hooks may still be
+writing state, including during CPAMP migration. Recovery retries unsuccessful starts and resumes
 saved leases after restarting. An unfinished lease blocks another backup of the
 same units. Timed-out service commands terminate their whole process group so
 no delayed stop can follow recovery.

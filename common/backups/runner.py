@@ -374,7 +374,7 @@ class Runner:
                 end_preparation()
             return self.upload(scope, specification, captured_at, selection)
         if specification.get("captures"):
-            from capture import CaptureError, prepare
+            from capture import CaptureError, ServiceTransition, prepare
             try:
                 with self.phase("%s: preparing local captures" % scope) as end_preparation:
                     selection = prepare(
@@ -385,7 +385,7 @@ class Runner:
                     )
                     result = selection.result
             except CaptureError as error:
-                raise Failure("Service capture failed: " + str(error)) from error
+                raise Failure("Service capture failed: " + str(error), transient=isinstance(error, ServiceTransition)) from error
         else:
             result = consume(None)
         summaries = [json.loads(line) for line in result.stdout.splitlines()

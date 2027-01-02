@@ -33,6 +33,10 @@ class CaptureError(RuntimeError):
     """A capture is incomplete; its data must not become a complete restore point."""
 
 
+class ServiceTransition(CaptureError):
+    """Retry after the managed service has finished starting or stopping."""
+
+
 class Selection:
     def __init__(self, staging):
         self.staging = staging
@@ -343,7 +347,11 @@ def _paused(units, timeout_seconds, staging, actions=("stop", "start")):
             # No bus means this user manager cannot have the declared unit
             # running. Do not create a login session just to capture its files.
             continue
-        result = subprocess.run(_unit_command(unit, "is-active"), stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, timeout=10)
+        result = subprocess.run(_unit_command(unit, "is-active"), capture_output=True, timeout=10)
+        # Exit 3 also covers units whose start/stop hooks may still be writing.
+        state = result.stdout.strip()
+        if state in (b"activating", b"deactivating"):
+            raise ServiceTransition(f"Cannot capture while {unit['name']} is {state.decode()}")
         if result.returncode == 0:
             active.append(unit)
         elif result.returncode not in (3, 4):

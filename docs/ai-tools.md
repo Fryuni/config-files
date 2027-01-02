@@ -41,8 +41,36 @@ service starts on the next graphical login, or with
 `servers/loem/cpa-manager-plus.nix` runs CPA Manager Plus on `127.0.0.1:18317`.
 The private Tailnet Caddy proxy publishes each on its own hostname, without
 path-specific routing: `https://llm.loem.lferraz.dev` is the API only, and
-`https://llm-manager.loem.lferraz.dev` serves the manager and its UI. CPA Manager
-Plus reaches CLIProxyAPI through the loopback listener.
+`https://llm-manager.loem.lferraz.dev/cpamp-admin` opens the migrated CPAMP
+console. CPAMP runs its native user-mode manager and ingress under the existing
+service account. CLIProxyAPI stays external on loopback. Its fork must report
+the upstream release in the management version header. Check the upstream tag
+when changing the fork revision in `servers/loem/cli-proxy-api.nix`.
+
+### CPAMP 1.x cutover
+
+Confirm a recent machine backup and allow space for the full history copy,
+rollback bundle and scratch files. The first start stops at any failed check.
+With the old manager stopped, `cpampctl migrate-from-v1` copies
+`/var/lib/cpa-manager-plus` into `/var/lib/cpamp/data`, reconciles history,
+then checks the external CPA using its systemd management credential. Keep
+CLIProxyAPI running with a working client key and model. Requests during the
+migration can outlive the usage queue retention window.
+
+Machine backups now cover `/var/lib/cpamp`, including the instance configuration,
+`data.key` and `backups/v1`. Keep the original directory intact. If migration
+fails, inspect `journalctl -u cpa-manager-plus` and correct the reported problem
+before restarting. Never run both collectors together. Before reverting after
+v2 has started, stop the manager and check for v2-only usage as the service user.
+
+```sh
+cd /var/lib/cpamp
+bin/cpamp upgrade rollback-check --legacy /var/lib/cpa-manager-plus --target "$PWD/data" --bundle "$PWD/backups/v1"
+```
+
+Preserve the complete v2 state before reverting to the old generation and its
+original 1.x directory. On a fresh machine without a legacy directory, the
+private `/var/lib/cpamp/setup.txt` contains the first-run handoff link.
 
 ## Hollama
 

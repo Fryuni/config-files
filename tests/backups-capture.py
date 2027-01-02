@@ -118,6 +118,9 @@ action, name = sys.argv[-2:]
 with pathlib.Path(os.environ['CAPTURE_TEST_SERVICE_CALLS']).open('a') as log:
     log.write(json.dumps({'action': action, 'name': name}) + '\\n')
 if action == 'is-active':
+    if states.get(name) == 'activating':
+        print('activating')
+        sys.exit(3)
     sys.exit(0 if states.get(name) else 3)
 if action == 'stop':
     states[name] = False
@@ -294,6 +297,16 @@ if action in ('stop', 'freeze') and os.environ.get('CAPTURE_TEST_SIGNAL'):
         script = self.root / "bin/systemctl"
         script.write_text(script.read_text().replace("name == os.environ.get('CAPTURE_TEST_FAILED_RESTART')", "False"))
         self.await_service_states({"other.service": True, "broken.service": True})
+
+    def test_sqlite_capture_refuses_an_activating_service(self):
+        with closing(sqlite3.connect(self.source / "usage.sqlite")) as db:
+            db.execute("CREATE TABLE usage_events (tokens INTEGER)")
+        self.fake_services({"cpa-manager-plus.service": "activating"})
+        entry = {"name": "cpamp", "kind": "sqlite", "paths": [str(self.source)],
+                 "units": [{"name": "cpa-manager-plus.service"}]}
+        with self.assertRaisesRegex(capture.CaptureError, "cpa-manager-plus.service.*activating"):
+            capture.prepare({"captures": [entry]}, self.staging)
+        self.assertFalse((self.staging / "capture-manifest.json").exists())
 
     def test_paused_sqlite_capture_keeps_committed_attachment_references_and_files_together(self):
         database = self.source / "state.sqlite"

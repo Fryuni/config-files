@@ -15,9 +15,23 @@
   };
   configFile = "${stateDir}/config.yaml";
   managementPasswordFile = "${stateDir}/management-password";
+  # CPAMP checks the version header. This fork revision tracks upstream v8.1.38.
+  proxy = pkgs.llm-agents.cli-proxy-api.overrideAttrs (old: let
+    version = "8.1.38";
+  in
+    assert lib.assertMsg (old.src.rev == "e1d9270f0861795f46dc56cfd36c2392088f5b11") "Check the CLIProxyAPI fork's upstream version for CPAMP"; {
+      __intentionallyOverridingVersion = true;
+      inherit version;
+      ldflags =
+        map (flag:
+          if flag == "-X main.Version=${old.version}"
+          then "-X main.Version=${version}"
+          else flag)
+        old.ldflags;
+    });
   cliProxyApi = pkgs.writeShellScriptBin "cli-proxy-api" ''
     export MANAGEMENT_PASSWORD="$(<${managementPasswordFile})"
-    exec ${lib.getExe pkgs.llm-agents.cli-proxy-api} "$@"
+    exec ${lib.getExe proxy} "$@"
   '';
 in {
   users.groups."cli-proxy-api" = {};

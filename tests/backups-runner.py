@@ -511,6 +511,19 @@ threading.Event.wait = wait
         wrapper.chmod(0o755)
         return services
 
+    def test_activating_service_defers_sqlite_backup(self):
+        services = self.managed_app("raise AssertionError('unexpected upload')")
+        services.service_state.write_text(json.dumps({"app.service": "activating"}))
+        self.config["scopes"] = {"services": {"captures": [
+            {"name": "app", "kind": "sqlite", "paths": [str(self.source)], "units": [{"name": "app.service"}]},
+        ]}}
+        result = self.cli("backup", "--scope", "services", expected=75)
+        self.assertIn("app.service is activating", result.stderr)
+        state = json.loads((Path(self.config["stateDirectory"]) / "state.json").read_text())
+        self.assertTrue(state["lastFailure"]["backup:services"]["transient"])
+        self.assertNotIn("backup:services", state.get("health", {}))
+        self.assertFalse(self.snapshots())
+
     def test_managed_services_are_running_again_while_restic_uploads(self):
         services = self.managed_app("assert json.loads(pathlib.Path(os.environ['CAPTURE_TEST_UNITS']).read_text())['app.service'], 'upload must not hold the service stopped'")
         app = self.source / "app"
